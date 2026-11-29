@@ -15,9 +15,9 @@ const fmtDur = (ms) => {
   return d ? `${d}h ${h}j ${m}m` : h ? `${h}j ${m}m` : m ? `${m}m ${s}d` : `${s}d`;
 };
 
-function createVirtualNoc({ DB, collectors, queueTelegram, sendTelegramMessage }) {
+function createVirtualNoc({ DB, collectors, queueTelegram, sendTelegramMessage, pingViaRouter }) {
   // Per-router patrol memory to avoid duplicate alarm spam and track deltas
-  const patrolState = new Map(); // rid -> { lastPatrol, cpuHighSince, memHighSince, tempHighSince, prevIfErrors, prevPopDownIds, lastFlapWarnAt, healthScore, grade, statusText, activeIssues }
+  const patrolState = new Map();
   let patrolTimer = null;
   let shiftTimer = null;
   let tgPollTimer = null;
@@ -30,7 +30,7 @@ function createVirtualNoc({ DB, collectors, queueTelegram, sendTelegramMessage }
       st = {
         lastPatrol: 0,
         cpuHighSince: 0,
-         cpuAlerted: false,
+        cpuAlerted: false,
         memHighSince: 0,
         memAlerted: false,
         tempHighSince: 0,
@@ -48,10 +48,148 @@ function createVirtualNoc({ DB, collectors, queueTelegram, sendTelegramMessage }
         lastAiInsight: '',
         lastAiInsightAt: 0,
         lastAiModel: '',
+        dnsResults: [], // [{ ip, up, rttMs, lossPct }]
+        dnsHighSince: 0,
+        dnsCallAlerted: false,
+        dnsChecking: false,
+        activeCall: null, // { id, ts, routerId, routerName, reason, title, speechText, detail }
       };
       patrolState.set(rid, st);
     }
     return st;
+  }
+
+  // Helper: Check if current local time is within HH:MM-HH:MM window (supports overnight e.g. 21:00-07:00)
+  function isWithinTimeWindow(windowStr, dateObj = new Date()) {
+    const raw = String(windowStr || '21:00-07:00').trim();
+    const m = raw.match(/^(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})$/);
+    if (!m) return true;
+    const startMin = (+m[1]) * 60 + (+m[2]);
+    const endMin = (+m[3]) * 60 + (+m[4]);
+    const curMin = dateObj.getHours() * 60 + dateObj.getMinutes();
+    if (startMin <= endMin) {
+      return curMin >= startMin && curMin <= endMin;
+    }
+    // Overnight window (e.g. 21:00 to 07:00)
+    return curMin >= startMin || curMin <= endMin;
+  }
+
+  // Trigger Optional Telegram Voice Phone Call via CallMeBot API (free service: api.callmebot.com)
+  function triggerTelegramVoiceCall(tgUser, speechText) {
+    const user = String(tgUser || '').trim();
+    if (!user) return Promise.resolve({ ok: false, skipped: true });
+    return new Promise((resolve) => {
+      const cleanSpeech = String(speechText || '').replace(/[*_`~]/g, '').slice(0, 450);
+      const path = `/start.php?user=${encodeURIComponent(user)}&text=${encodeURIComponent(cleanSpeech)}&lang=id-ID-Standard-A&rpt=2`;
+      const req = http.request({ host: 'api.callmebot.com', port: 80, path, method: 'GET', timeout: 12000 }, (res) => {
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => resolve({ ok: res.statusCode < 400, body: Buffer.concat(chunks).toString().slice(0, 200) }));
+      });
+      req.on('timeout', () => { req.destroy(); resolve({ ok: false, error: 'timeout' }); });
+      req.on('error', (e) => resolve({ ok: false, error: e.message }));
+      req.end();
+    });
+  }
+
+  // Initiate an AI Emergency Phone Call (Web Dashboard Ringing + Speech Synthesis + Optional Telegram Voice Call)
+  function triggerAiPhoneCall(c, { reason, title, speechText, detail }) {
+    const cfg = DB.getNocSettings();
+    if (!cfg.callEnabled) return null;
+    const rid = c ? c.id : 0;
+    const st = getState(rid);
+    const rName = c ? `${c.r.name}${c.identity ? ` (${c.identity})` : ''}` : 'Router Utama';
+    const callObj = {
+      id: Date.now(),
+      ts: Date.now(),
+      routerId: rid,
+      routerName: rName,
+      callerName: cfg.name || 'Budi (Virtual NOC)',
+      callerRole: cfg.roleTitle || 'Senior NOC Engineer & AI Analyst',
+      reason,
+      title,
+      speechText,
+      detail,
+    };
+    st.activeCall = callObj;
+
+    DB.addNocLog({
+      router_id: rid,
+      level: 'critical',
+      category: 'phone-call',
+      title: `📞 PANGGILAN TELEPON AI: ${title}`,
+      detail: `${detail}\n\nPesan Suara AI: "${speechText}"`,
+      action: `Angkat panggilan telepon AI di layar Dashboard untuk mendengarkan laporan suara langsung.`,
+    });
+
+    if (cfg.callTgUser) {
+      triggerTelegramVoiceCall(cfg.callTgUser, speechText).catch(() => {});
+    }
+    if (DB.getTelegramSettings().enabled) {
+      queueTelegram(
+        `📞 <b>PANGGILAN DARURAT AI NOC (${escTg(cfg.name)})</b>\n`
+        + `🚨 <b>${escTg(title)}</b>\n`
+        + `🖥 Router: <b>${escTg(rName)}</b>\n\n`
+        + `🗣 <b>Pesan Suara AI:</b>\n<i>"${escTg(speechText)}"</i>\n\n`
+        + `📋 Detail: ${escTg(detail)}\n`
+        + `🕒 Waktu: ${fmtTime()}`,
+        rid
+      );
+    }
+    return callObj;
+  }
+
+  function dismissAiPhoneCall(rid) {
+    const st = getState(rid);
+    st.activeCall = null;
+    return { ok: true };
+  }
+
+  // Poll DNS 8.8.8.8 & 1.1.1.1 latency via RouterOS /ping
+  async function checkDnsLatencyForCollector(c, cfg) {
+    if (!c || !c.r?.enabled || c.error || !pingViaRouter || !cfg.callDnsEnabled) return;
+    const st = getState(c.id);
+    if (st.dnsChecking) return;
+    st.dnsChecking = true;
+    try {
+      const targets = String(cfg.callDnsTargets || '8.8.8.8,1.1.1.1').split(/[,;\s]+/).map((s) => s.trim()).filter(Boolean);
+      const results = [];
+      for (const ip of targets) {
+        try {
+          const res = await pingViaRouter(c.r, ip, !!c.demo);
+          results.push({ ip, up: res.up, rttMs: res.rttMs, lossPct: res.lossPct });
+        } catch (e) {
+          results.push({ ip, up: false, rttMs: null, lossPct: 100, error: e.message });
+        }
+      }
+      st.dnsResults = results;
+      const now = Date.now();
+      const maxRtt = cfg.callDnsMaxRttMs || 100;
+      const holdMs = (cfg.callDnsHoldSec || 60) * 1000;
+      const badDns = results.filter((r) => !r.up || (r.rttMs != null && r.rttMs >= maxRtt) || r.lossPct >= 50);
+
+      if (badDns.length > 0) {
+        if (!st.dnsHighSince) st.dnsHighSince = now;
+        const durMs = now - st.dnsHighSince;
+        if (durMs >= holdMs && !st.dnsCallAlerted) {
+          st.dnsCallAlerted = true;
+          const rName = `${c.r.name}${c.identity ? ` (${c.identity})` : ''}`;
+          const dnsDesc = badDns.map((d) => `${d.ip} (${d.up ? `${d.rttMs} ms` : 'TIMEOUT'})`).join(' dan ');
+          const durSec = Math.round(durMs / 1000);
+          triggerAiPhoneCall(c, {
+            reason: 'dns_high_latency',
+            title: `Ping DNS ${dnsDesc} Tinggi > ${durSec} Detik`,
+            speechText: `Halo Bapak Admin NOC. Saya ${cfg.name} melaporkan gangguan upstream kritis pada router ${c.r.name}. Ping menuju DNS ${badDns.map((d) => d.ip).join(' dan ')} mengalami latensi tinggi atau timeout lebih dari 1 menit, yaitu ${dnsDesc}. Mohon segera periksa jalur upstream atau gateway internet utama Anda.`,
+            detail: `Terdeteksi latensi ping DNS melewati batas ${maxRtt} ms selama ${fmtDur(durMs)} pada router ${rName}: ${dnsDesc}.`,
+          });
+        }
+      } else {
+        st.dnsHighSince = 0;
+        st.dnsCallAlerted = false;
+      }
+    } finally {
+      st.dnsChecking = false;
+    }
   }
 
   // ---- AI Anomaly & Trend Predictor (Time-Series Forecasting on CPU, Traffic, & PPPoE Stability) ----
@@ -203,6 +341,16 @@ function createVirtualNoc({ DB, collectors, queueTelegram, sendTelegramMessage }
           + `👥 <b>Sampel User Putus:</b>\n<code>${escTg(names.slice(0, 15).join(', '))}${names.length > 15 ? ` ...+${names.length - 15}` : ''}</code>\n`
           + `🕒 Waktu: ${fmtTime()}`;
         queueTelegram(msg, rid);
+      }
+
+      // Trigger Emergency AI Voice Phone Call ONLY if current time is within configured Mass-Drop Call Window (e.g. 21:00-07:00)
+      if (cfg.callEnabled && isWithinTimeWindow(cfg.callMassDropWindow)) {
+        triggerAiPhoneCall(collector, {
+          reason: 'mass_drop_night',
+          title: `Putus Massal Malam (${downUsers.length} Pelanggan Putus)`,
+          speechText: `Panggilan darurat NOC. Halo Bapak Admin. Saya ${cfg.name}, melaporkan telah terjadi putus massal sebanyak ${downUsers.length} pelanggan PPPoE pada router ${collector.r.name}. Total pelanggan offline saat ini ${sm.pppoe.offline} user. ${rootCause} Mohon segera diperiksa.`,
+          detail,
+        });
       }
     }
   }
@@ -446,6 +594,23 @@ function createVirtualNoc({ DB, collectors, queueTelegram, sendTelegramMessage }
       }
     }
 
+    // 9. Check DNS Upstream Ping (8.8.8.8 & 1.1.1.1)
+    if (cfg.callDnsEnabled && st.dnsResults && st.dnsResults.length) {
+      const maxRtt = cfg.callDnsMaxRttMs || 100;
+      const badDns = st.dnsResults.filter((r) => !r.up || (r.rttMs != null && r.rttMs >= maxRtt) || r.lossPct >= 50);
+      if (badDns.length > 0) {
+        score -= 20;
+        const durSec = st.dnsHighSince ? Math.round((now - st.dnsHighSince) / 1000) : 0;
+        issues.push({
+          level: durSec >= (cfg.callDnsHoldSec || 60) ? 'critical' : 'warn',
+          category: 'dns-upstream',
+          title: `Ping DNS Upstream Tinggi / Timeout (${badDns.map((d) => `${d.ip}: ${d.up ? d.rttMs + 'ms' : 'LOSS'}`).join(', ')})`,
+          detail: `Latensi ping ke DNS ${badDns.map((d) => d.ip).join(' & ')} melewati batas ${maxRtt} ms selama ${durSec} detik.`,
+          action: `Periksa saturasi bandwidth upstream ISP utama, routing BGP/gateway, atau gangguan koneksi internasional.`,
+        });
+      }
+    }
+
     score = Math.max(0, Math.min(100, score));
     const grade = score >= 92 ? 'A' : score >= 80 ? 'B' : score >= 65 ? 'C' : score >= 50 ? 'D' : 'E';
     st.healthScore = score;
@@ -470,7 +635,10 @@ function createVirtualNoc({ DB, collectors, queueTelegram, sendTelegramMessage }
     if (!cfg.enabled) return;
     for (const c of collectors.values()) {
       if (c.r && c.r.enabled) {
-        try { patrolCollector(c, cfg); } catch (e) { console.error('[vnoc] patrol', e.message); }
+        try {
+          patrolCollector(c, cfg);
+          checkDnsLatencyForCollector(c, cfg).catch(() => {});
+        } catch (e) { console.error('[vnoc] patrol', e.message); }
       }
     }
   }
@@ -1118,6 +1286,9 @@ function createVirtualNoc({ DB, collectors, queueTelegram, sendTelegramMessage }
         lastAiInsight: st.lastAiInsight || '',
         lastAiInsightAt: st.lastAiInsightAt || 0,
         lastAiModel: st.lastAiModel || cfg.aiProvider || 'free_ai',
+        dnsResults: st.dnsResults || [],
+        dnsHighSince: st.dnsHighSince || 0,
+        activeCall: st.activeCall || null,
         unackedCount,
       },
       logs,
@@ -1167,6 +1338,9 @@ function createVirtualNoc({ DB, collectors, queueTelegram, sendTelegramMessage }
     onPppoeBatchChange,
     generateShiftReport,
     generateAiDeepAnalysis,
+    triggerAiPhoneCall,
+    dismissAiPhoneCall,
+    checkDnsLatencyForCollector,
     chat,
     getOverview,
   };

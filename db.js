@@ -242,6 +242,13 @@ const DEFAULT_NOC_SETTINGS = {
   nocAiApiKey: '',
   nocAiModel: '',
   nocLastShiftSlot: '',
+  nocCallEnabled: '1',
+  nocCallMassDropWindow: '21:00-07:00',
+  nocCallDnsEnabled: '1',
+  nocCallDnsTargets: '8.8.8.8,1.1.1.1',
+  nocCallDnsMaxRttMs: '100',
+  nocCallDnsHoldSec: '60',
+  nocCallTgUser: '',
 };
 function getNocSettings() {
   const out = { ...DEFAULT_NOC_SETTINGS };
@@ -266,6 +273,13 @@ function getNocSettings() {
     aiApiKey: out.nocAiApiKey || '',
     aiModel: out.nocAiModel || '',
     lastShiftSlot: out.nocLastShiftSlot || '',
+    callEnabled: out.nocCallEnabled !== '0',
+    callMassDropWindow: out.nocCallMassDropWindow || '21:00-07:00',
+    callDnsEnabled: out.nocCallDnsEnabled !== '0',
+    callDnsTargets: out.nocCallDnsTargets || '8.8.8.8,1.1.1.1',
+    callDnsMaxRttMs: Math.max(20, Math.min(2000, +out.nocCallDnsMaxRttMs || 100)),
+    callDnsHoldSec: Math.max(20, Math.min(600, +out.nocCallDnsHoldSec || 60)),
+    callTgUser: out.nocCallTgUser || '',
   };
 }
 function setNocSettings(obj) {
@@ -287,6 +301,13 @@ function setNocSettings(obj) {
     if (obj.aiApiKey !== undefined) upSetting.run('nocAiApiKey', String(obj.aiApiKey ?? '').trim().slice(0, 300));
     if (obj.aiModel !== undefined) upSetting.run('nocAiModel', String(obj.aiModel ?? '').trim().slice(0, 100));
     if (obj.lastShiftSlot !== undefined) upSetting.run('nocLastShiftSlot', String(obj.lastShiftSlot ?? '').trim().slice(0, 60));
+    if (obj.callEnabled !== undefined) upSetting.run('nocCallEnabled', obj.callEnabled ? '1' : '0');
+    if (obj.callMassDropWindow !== undefined) upSetting.run('nocCallMassDropWindow', String(obj.callMassDropWindow || '21:00-07:00').trim().slice(0, 40));
+    if (obj.callDnsEnabled !== undefined) upSetting.run('nocCallDnsEnabled', obj.callDnsEnabled ? '1' : '0');
+    if (obj.callDnsTargets !== undefined) upSetting.run('nocCallDnsTargets', String(obj.callDnsTargets || '8.8.8.8,1.1.1.1').trim().slice(0, 120));
+    if (obj.callDnsMaxRttMs !== undefined) upSetting.run('nocCallDnsMaxRttMs', String(Math.max(20, Math.min(2000, +obj.callDnsMaxRttMs || 100))));
+    if (obj.callDnsHoldSec !== undefined) upSetting.run('nocCallDnsHoldSec', String(Math.max(20, Math.min(600, +obj.callDnsHoldSec || 60))));
+    if (obj.callTgUser !== undefined) upSetting.run('nocCallTgUser', String(obj.callTgUser ?? '').trim().slice(0, 120));
   });
   return getNocSettings();
 }

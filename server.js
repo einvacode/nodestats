@@ -572,7 +572,7 @@ if (!DB.listRouters().length) {
   }
 }
 DB.listRouters().forEach(startCollector);
-VNOC = createVirtualNoc({ DB, collectors, queueTelegram, sendTelegramMessage });
+VNOC = createVirtualNoc({ DB, collectors, queueTelegram, sendTelegramMessage, pingViaRouter });
 VNOC.start();
 
 const publicRouter = (r) => {
@@ -864,6 +864,21 @@ http.createServer(async (req, res) => {
       if (u.pathname === '/api/noc/ai-analyze' && req.method === 'POST') {
         const resAi = await VNOC.generateAiDeepAnalysis(rid);
         return send(res, 200, resAi);
+      }
+      if (u.pathname === '/api/noc/call/test' && req.method === 'POST') {
+        const cfg = DB.getNocSettings();
+        const sm = c ? c.summary() : null;
+        const callObj = VNOC.triggerAiPhoneCall(c, {
+          reason: 'test_call',
+          title: `Simulasi Panggilan Darurat AI NOC`,
+          speechText: `Halo Bapak Admin. Ini adalah panggilan telepon suara uji coba dari ${cfg.name}, Karyawan Virtual NOC Anda. Saat ini router ${c ? c.r.name : 'Utama'} memiliki ${sm ? sm.pppoe.online : 0} pelanggan PPPoE online dan ${sm ? sm.pppoe.offline : 0} pelanggan offline. Sistem panggilan darurat untuk putus massal jam ${cfg.callMassDropWindow} dan pemantau ping DNS ${cfg.callDnsTargets} lebih dari 1 menit sudah aktif dan siap bertugas.`,
+          detail: `Simulasi panggilan telepon darurat AI NOC berhasil dijalankan. Aturan aktif: Putus Massal pada jam ${cfg.callMassDropWindow} & Ping DNS (${cfg.callDnsTargets}) >= ${cfg.callDnsMaxRttMs} ms selama >= ${cfg.callDnsHoldSec} detik.`,
+        });
+        return send(res, 200, { ok: true, call: callObj, overview: VNOC.getOverview(rid) });
+      }
+      if (u.pathname === '/api/noc/call/dismiss' && req.method === 'POST') {
+        VNOC.dismissAiPhoneCall(rid);
+        return send(res, 200, { ok: true, overview: VNOC.getOverview(rid) });
       }
       if (u.pathname === '/api/noc/chat' && req.method === 'POST') {
         const b = await readBody(req);

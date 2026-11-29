@@ -527,6 +527,9 @@ try {
             <button id="vnocAiAnalyzeBtn" type="button" class="px-3 py-2 rounded-lg bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 text-white text-xs font-semibold shadow-sm inline-flex items-center gap-1.5">
               <span>✨ Analisa AI Mendalam</span>
             </button>
+            <button id="vnocTestCallBtn" type="button" class="px-3 py-2 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 text-xs font-semibold inline-flex items-center gap-1.5" title="Simulasi Panggilan Telepon Darurat AI">
+              <span>📞 Tes Telepon AI</span>
+            </button>
             <button id="vnocPatrolBtn" type="button" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium inline-flex items-center gap-1.5">
               <span>🔍 Patroli</span>
             </button>
@@ -537,6 +540,20 @@ try {
               ⚙️ Konfigurasi AI
             </button>
           </div>
+        </div>
+      </div>
+
+      <!-- Live DNS Upstream Ping Status Bar (8.8.8.8 & 1.1.1.1) -->
+      <div class="mt-3.5 pt-3 border-t border-slate-800/80 flex items-center justify-between gap-2 flex-wrap text-xs">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="text-slate-400 font-medium">🌐 Monitor Ping DNS Upstream:</span>
+          <div id="vnocDnsBadges" class="flex items-center gap-1.5 flex-wrap">
+            <span class="px-2 py-0.5 rounded bg-slate-800 text-slate-400 font-mono text-[11px]">8.8.8.8: mengecek…</span>
+            <span class="px-2 py-0.5 rounded bg-slate-800 text-slate-400 font-mono text-[11px]">1.1.1.1: mengecek…</span>
+          </div>
+        </div>
+        <div id="vnocCallRuleBadge" class="text-[11px] text-slate-400">
+          📞 Auto-Telepon AI: <b class="text-emerald-400">Aktif</b> (Putus Massal <span id="vnocCallWinLabel" class="font-mono text-sky-300">21:00-07:00</span> &amp; Ping DNS Tinggi &gt;1m)
         </div>
       </div>
 
@@ -788,6 +805,44 @@ try {
           <input id="vnocSetTgInteractive" type="checkbox" checked class="h-4 w-4 rounded accent-sky-500">
           <span>Aktifkan Tanya-Jawab Bot di Telegram</span>
         </label>
+      </div>
+
+      <!-- Pengaturan Panggilan Telepon Darurat AI (Voice Call) -->
+      <div class="p-3.5 rounded-xl bg-slate-950/70 border border-emerald-500/30 space-y-3">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <label class="flex items-center gap-2 cursor-pointer font-semibold text-xs sm:text-sm text-emerald-400">
+            <input id="vnocSetCallEnabled" type="checkbox" checked class="h-4 w-4 rounded accent-emerald-500">
+            <span>📞 Aktifkan Panggilan Telepon Suara AI Saat Gangguan Darurat</span>
+          </label>
+          <span class="text-[11px] text-slate-400">AI akan menelpon &amp; berbicara dengan suara Bahasa Indonesia</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
+          <label class="space-y-1">
+            <span class="text-slate-400">Jam Telepon Putus Massal (WIB)</span>
+            <input id="vnocSetCallWindow" placeholder="21:00-07:00" value="21:00-07:00" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 font-mono focus:outline-none focus:border-sky-500">
+            <span class="block text-[10px] text-slate-500">Hanya menelpon di jam ini saat putus massal</span>
+          </label>
+          <label class="space-y-1">
+            <span class="text-slate-400">Target IP DNS Upstream</span>
+            <input id="vnocSetCallDnsTargets" placeholder="8.8.8.8,1.1.1.1" value="8.8.8.8,1.1.1.1" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 font-mono focus:outline-none focus:border-sky-500">
+            <span class="block text-[10px] text-slate-500">Diping otomatis via Router MikroTik</span>
+          </label>
+          <label class="space-y-1">
+            <span class="text-slate-400">Batas Ping DNS Tinggi (ms)</span>
+            <input id="vnocSetCallDnsRtt" type="number" min="20" max="2000" value="100" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 font-mono focus:outline-none focus:border-sky-500">
+            <span class="block text-[10px] text-slate-500">Mis. 100 ms (atau jika Timeout)</span>
+          </label>
+          <label class="space-y-1">
+            <span class="text-slate-400">Durasi Tahan Ping Tinggi (Detik)</span>
+            <input id="vnocSetCallDnsHold" type="number" min="20" max="600" value="60" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 font-mono focus:outline-none focus:border-sky-500">
+            <span class="block text-[10px] text-slate-500">60 detik = lebih dari 1 menit</span>
+          </label>
+          <label class="space-y-1">
+            <span class="text-slate-400">Username Telegram CallMeBot (Opsional)</span>
+            <input id="vnocSetCallTgUser" placeholder="mis. @username_anda" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 font-mono focus:outline-none focus:border-sky-500">
+            <span class="block text-[10px] text-slate-500">Untuk dering telepon langsung ke HP via @CallMeBot</span>
+          </label>
+        </div>
       </div>
 
       <div class="flex items-center gap-3 flex-wrap pt-1">
@@ -1202,6 +1257,42 @@ try {
     <p id="loginMsg" class="text-xs text-rose-400 min-h-[1rem]"></p>
     <button type="submit" id="loginBtn" class="w-full py-2.5 rounded-lg bg-sky-600 hover:bg-sky-500 font-semibold text-sm text-white transition">Masuk Dashboard</button>
   </form>
+</div>
+
+<!-- INCOMING AI VOICE PHONE CALL OVERLAY -->
+<div id="aiCallOverlay" class="hidden fixed inset-0 z-[70] bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
+  <div class="w-full max-w-md rounded-3xl bg-slate-900 border-2 border-emerald-500/60 p-6 sm:p-7 shadow-2xl shadow-emerald-950/60 text-center space-y-5 relative overflow-hidden">
+    <div class="text-[11px] font-bold uppercase tracking-widest text-emerald-400 animate-pulse">📞 PANGGILAN TELEPON DARURAT AI NOC</div>
+    <div class="relative mx-auto w-24 h-24">
+      <span class="absolute inset-0 rounded-full bg-emerald-500/30 animate-ping"></span>
+      <div class="relative w-24 h-24 rounded-full bg-gradient-to-b from-sky-500/30 to-emerald-600/30 border-2 border-emerald-400 grid place-items-center text-5xl shadow-lg">
+        👷‍♂️
+      </div>
+    </div>
+    <div class="space-y-1">
+      <h3 id="aiCallCaller" class="text-xl font-extrabold text-white">Budi (Virtual NOC)</h3>
+      <p id="aiCallRole" class="text-xs text-sky-400 font-medium">Senior NOC Engineer &amp; AI Analyst</p>
+      <p id="aiCallTitle" class="text-sm font-bold text-rose-400 pt-1">Gangguan Massal Terdeteksi</p>
+    </div>
+
+    <!-- Transcript / Live AI Voice Speech Box -->
+    <div class="p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800 text-left space-y-1.5">
+      <div class="flex items-center justify-between text-[11px] text-slate-400">
+        <span id="aiCallStateLabel" class="font-semibold text-amber-300">🔔 Berdering…</span>
+        <span id="aiCallRouterLabel" class="font-mono text-sky-300"></span>
+      </div>
+      <p id="aiCallSpeechText" class="text-xs sm:text-sm text-slate-200 leading-relaxed italic"></p>
+    </div>
+
+    <div class="flex items-center justify-center gap-4 pt-2">
+      <button id="aiCallAnswerBtn" type="button" class="flex-1 py-3 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm shadow-lg shadow-emerald-600/30 inline-flex items-center justify-center gap-2 transition">
+        <span>📞 Angkat &amp; Dengarkan AI</span>
+      </button>
+      <button id="aiCallHangupBtn" type="button" class="py-3 px-4 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-sm shadow-lg shadow-rose-600/30 inline-flex items-center justify-center gap-1.5 transition">
+        <span>📵 Tutup</span>
+      </button>
+    </div>
+  </div>
 </div>
 <script>
 const $ = (id) => document.getElementById(id);
@@ -2677,6 +2768,127 @@ function updateNocBadgeState(emp) {
     vnocGrade = nextGrade;
     showTab();
   }
+  if (emp.activeCall) {
+    showIncomingAiCall(emp.activeCall);
+  }
+}
+
+// ---- AI Emergency Phone Call Ringtone & Indonesian Voice Speech Synthesis (TTS) ----
+let currentAiCallId = 0;
+let aiRingTimer = null;
+let aiCallAnswered = false;
+
+function playPhoneRingtonePulse() {
+  try {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    // Classic dual-frequency telephone ring cadence (440Hz + 480Hz)
+    [[0, 0.35], [0.5, 0.35]].forEach(([offset, dur]) => {
+      const osc1 = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc1.type = 'sine';
+      osc2.type = 'sine';
+      osc1.frequency.setValueAtTime(440, now + offset);
+      osc2.frequency.setValueAtTime(480, now + offset);
+      gain.gain.setValueAtTime(0.001, now + offset);
+      gain.gain.exponentialRampToValueAtTime(0.18, now + offset + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + offset + dur);
+      osc1.connect(gain);
+      osc2.connect(gain);
+      gain.connect(ctx.destination);
+      osc1.start(now + offset);
+      osc2.start(now + offset);
+      osc1.stop(now + offset + dur + 0.02);
+      osc2.stop(now + offset + dur + 0.02);
+    });
+  } catch (e) { console.error('Ringtone error:', e); }
+}
+
+function speakAiIndonesian(text, onEnd) {
+  try {
+    if (!('speechSynthesis' in window)) {
+      if (onEnd) onEnd();
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(String(text || ''));
+    u.lang = 'id-ID';
+    u.rate = 1.0;
+    u.pitch = 1.0;
+    const voices = window.speechSynthesis.getVoices() || [];
+    const idVoice = voices.find((v) => /id[-_]ID|indones/i.test(v.lang || v.name));
+    if (idVoice) u.voice = idVoice;
+    u.onend = () => { if (onEnd) onEnd(); };
+    window.speechSynthesis.speak(u);
+  } catch (e) {
+    console.error('TTS error:', e);
+    if (onEnd) onEnd();
+  }
+}
+
+function showIncomingAiCall(callObj) {
+  if (!callObj || callObj.id === currentAiCallId) return;
+  currentAiCallId = callObj.id;
+  aiCallAnswered = false;
+  $('aiCallCaller').textContent = callObj.callerName || 'Budi (Virtual NOC)';
+  $('aiCallRole').textContent = callObj.callerRole || 'Senior NOC Engineer & AI Analyst';
+  $('aiCallTitle').textContent = '🚨 ' + (callObj.title || 'Gangguan Massal Terdeteksi');
+  $('aiCallRouterLabel').textContent = callObj.routerName || '';
+  $('aiCallSpeechText').textContent = `"${callObj.speechText || ''}"`;
+  $('aiCallStateLabel').textContent = '🔔 Telepon Masuk Berdering…';
+  $('aiCallStateLabel').className = 'font-semibold text-amber-300 animate-pulse';
+  $('aiCallAnswerBtn').innerHTML = '<span>📞 Angkat &amp; Dengarkan AI</span>';
+  $('aiCallOverlay').classList.remove('hidden');
+
+  if (aiRingTimer) clearInterval(aiRingTimer);
+  playPhoneRingtonePulse();
+  aiRingTimer = setInterval(playPhoneRingtonePulse, 2200);
+}
+
+function stopAiCallAudio() {
+  if (aiRingTimer) { clearInterval(aiRingTimer); aiRingTimer = null; }
+  try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch {}
+}
+
+if ($('aiCallAnswerBtn')) {
+  $('aiCallAnswerBtn').onclick = () => {
+    if (aiRingTimer) { clearInterval(aiRingTimer); aiRingTimer = null; }
+    aiCallAnswered = true;
+    $('aiCallStateLabel').textContent = '🗣 AI NOC Sedang Berbicara…';
+    $('aiCallStateLabel').className = 'font-semibold text-emerald-400';
+    $('aiCallAnswerBtn').innerHTML = '<span>🔁 Putar Ulang Suara AI</span>';
+    const txt = ($('aiCallSpeechText').textContent || '').replace(/^"|"$/g, '');
+    speakAiIndonesian(txt, () => {
+      $('aiCallStateLabel').textContent = '✅ Pesan Suara AI Selesai Dibacakan';
+    });
+  };
+}
+if ($('aiCallHangupBtn')) {
+  $('aiCallHangupBtn').onclick = async () => {
+    stopAiCallAudio();
+    $('aiCallOverlay').classList.add('hidden');
+    try { await rq('/api/noc/call/dismiss', { method: 'POST', body: JSON.stringify({}) }); } catch {}
+  };
+}
+if ($('vnocTestCallBtn')) {
+  $('vnocTestCallBtn').onclick = async () => {
+    ensureAudio();
+    $('vnocTestCallBtn').disabled = true;
+    $('vnocTestCallBtn').textContent = '📞 Memanggil…';
+    try {
+      const r = await rq('/api/noc/call/test', { method: 'POST', body: JSON.stringify({}) });
+      const d = await r.json();
+      if (d.call) {
+        currentAiCallId = 0; // force open
+        showIncomingAiCall(d.call);
+      }
+      if (d.overview) renderVnocOverview(d.overview);
+    } catch (e) { console.error(e); }
+    $('vnocTestCallBtn').disabled = false;
+    $('vnocTestCallBtn').innerHTML = '<span>📞 Tes Telepon AI</span>';
+  };
 }
 
 function renderVnocOverview(d) {
@@ -2727,6 +2939,23 @@ function renderVnocOverview(d) {
   // Sync Virtual Office Room Elements
   if ($('voActorName')) $('voActorName').textContent = emp.name || 'Budi (Virtual NOC)';
   if ($('voDeskScore')) $('voDeskScore').textContent = `${score}/100 (Grade ${grade})`;
+  if (emp.activeCall) showIncomingAiCall(emp.activeCall);
+
+  // Render Live DNS Upstream Ping Badges (8.8.8.8 & 1.1.1.1)
+  if ($('vnocDnsBadges')) {
+    const dnsList = emp.dnsResults || [];
+    const maxRtt = set.callDnsMaxRttMs || 100;
+    if (dnsList.length) {
+      $('vnocDnsBadges').innerHTML = dnsList.map((d) => {
+        const isBad = !d.up || (d.rttMs != null && d.rttMs >= maxRtt) || d.lossPct >= 50;
+        const cl = isBad ? 'bg-rose-500/20 border-rose-500/40 text-rose-300 font-bold' : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300';
+        return `<span class="px-2 py-0.5 rounded border font-mono text-[11px] ${cl}">${esc(d.ip)}: ${d.up ? (d.rttMs ?? '<1') + ' ms' : 'TIMEOUT'}</span>`;
+      }).join('');
+    }
+    if ($('vnocCallRuleBadge')) {
+      $('vnocCallRuleBadge').innerHTML = `📞 Auto-Telepon AI: <b class="${set.callEnabled !== false ? 'text-emerald-400' : 'text-slate-500'}">${set.callEnabled !== false ? 'Aktif' : 'Nonaktif'}</b> (Putus Massal <span class="font-mono text-sky-300">${esc(set.callMassDropWindow || '21:00-07:00')}</span> &amp; Ping DNS ≥${maxRtt}ms &gt;${set.callDnsHoldSec || 60}d)`;
+    }
+  }
   if ($('voAiState')) {
     $('voAiState').textContent = emp.enabled ? 'AI Aktif Memantau' : 'Istirahat';
     $('voAiState').className = 'font-semibold ' + (emp.enabled ? 'text-emerald-400' : 'text-slate-500');
@@ -2809,6 +3038,12 @@ function renderVnocOverview(d) {
     $('vnocSetShiftReport').checked = set.shiftReportEnabled !== false;
     $('vnocSetTgIncident').checked = set.tgAlertIncident !== false;
     $('vnocSetTgInteractive').checked = set.tgBotInteractive !== false;
+    if ($('vnocSetCallEnabled')) $('vnocSetCallEnabled').checked = set.callEnabled !== false;
+    if ($('vnocSetCallWindow')) $('vnocSetCallWindow').value = set.callMassDropWindow || '21:00-07:00';
+    if ($('vnocSetCallDnsTargets')) $('vnocSetCallDnsTargets').value = set.callDnsTargets || '8.8.8.8,1.1.1.1';
+    if ($('vnocSetCallDnsRtt')) $('vnocSetCallDnsRtt').value = set.callDnsMaxRttMs || 100;
+    if ($('vnocSetCallDnsHold')) $('vnocSetCallDnsHold').value = set.callDnsHoldSec || 60;
+    if ($('vnocSetCallTgUser')) $('vnocSetCallTgUser').value = set.callTgUser || '';
     const prov = $('vnocSetAiProvider').value || 'free_ai';
     $('vnocAiKeyBox').classList.toggle('hidden', prov === 'builtin' || prov === 'free_ai');
   }
@@ -2993,6 +3228,12 @@ $('vnocSettingsForm').onsubmit = async (e) => {
       shiftReportEnabled: $('vnocSetShiftReport').checked,
       tgAlertIncident: $('vnocSetTgIncident').checked,
       tgBotInteractive: $('vnocSetTgInteractive').checked,
+      callEnabled: $('vnocSetCallEnabled') ? $('vnocSetCallEnabled').checked : true,
+      callMassDropWindow: $('vnocSetCallWindow') ? $('vnocSetCallWindow').value.trim() : '21:00-07:00',
+      callDnsTargets: $('vnocSetCallDnsTargets') ? $('vnocSetCallDnsTargets').value.trim() : '8.8.8.8,1.1.1.1',
+      callDnsMaxRttMs: $('vnocSetCallDnsRtt') ? +$('vnocSetCallDnsRtt').value || 100 : 100,
+      callDnsHoldSec: $('vnocSetCallDnsHold') ? +$('vnocSetCallDnsHold').value || 60 : 60,
+      callTgUser: $('vnocSetCallTgUser') ? $('vnocSetCallTgUser').value.trim() : '',
     };
     const r = await rq('/api/noc/settings', { method: 'POST', body: JSON.stringify(body) });
     const d = await r.json();
