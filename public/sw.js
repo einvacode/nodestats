@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nodestats-pwa-v5';
+const CACHE_NAME = 'nodestats-pwa-v6';
 const SHELL_ASSETS = ['/', '/manifest.json', '/pwa-icon.svg'];
 
 self.addEventListener('install', (e) => {
