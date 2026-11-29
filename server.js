@@ -861,6 +861,10 @@ http.createServer(async (req, res) => {
         const rep = VNOC.generateShiftReport(rid, !!b.sendTelegram);
         return send(res, 200, { ...rep, overview: VNOC.getOverview(rid) });
       }
+      if (u.pathname === '/api/noc/ai-analyze' && req.method === 'POST') {
+        const resAi = await VNOC.generateAiDeepAnalysis(rid);
+        return send(res, 200, resAi);
+      }
       if (u.pathname === '/api/noc/chat' && req.method === 'POST') {
         const b = await readBody(req);
         const sender = authUser?.name || authUser?.username || 'Operator';

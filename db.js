@@ -238,7 +238,7 @@ const DEFAULT_NOC_SETTINGS = {
   nocShiftHours: '08:00,20:00',
   nocTgAlertIncident: '1',
   nocTgBotInteractive: '1',
-  nocAiProvider: 'builtin', // 'builtin' | 'gemini' | 'openai' | 'groq' | 'deepseek'
+  nocAiProvider: 'free_ai', // 'free_ai' | 'gemini' | 'openai' | 'groq' | 'deepseek' | 'ollama' | 'builtin'
   nocAiApiKey: '',
   nocAiModel: '',
   nocLastShiftSlot: '',
@@ -262,7 +262,7 @@ function getNocSettings() {
     shiftHours: out.nocShiftHours || '08:00,20:00',
     tgAlertIncident: out.nocTgAlertIncident !== '0',
     tgBotInteractive: out.nocTgBotInteractive !== '0',
-    aiProvider: out.nocAiProvider || 'builtin',
+    aiProvider: out.nocAiProvider || 'free_ai',
     aiApiKey: out.nocAiApiKey || '',
     aiModel: out.nocAiModel || '',
     lastShiftSlot: out.nocLastShiftSlot || '',

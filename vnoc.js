@@ -1,4 +1,5 @@
-// Virtual NOC Employee Engine (Zero external dependencies, Hybrid Built-in Smart Engine + Optional LLM API + Interactive Telegram Bot)
+// Virtual NOC Employee Engine (Zero external dependencies, Free Cloud AI + Optional Custom LLM API + AI Anomaly Predictor + Interactive Telegram Bot)
+const http = require('http');
 const https = require('https');
 
 const escTg = (s) => String(s ?? '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
@@ -43,10 +44,105 @@ function createVirtualNoc({ DB, collectors, queueTelegram, sendTelegramMessage }
         statusText: 'Siaga & Memantau Jaringan',
         currentTask: 'Menunggu jadwal patroli berikutnya',
         activeIssues: [],
+        predictions: [],
+        lastAiInsight: '',
+        lastAiInsightAt: 0,
+        lastAiModel: '',
       };
       patrolState.set(rid, st);
     }
     return st;
+  }
+
+  // ---- AI Anomaly & Trend Predictor (Time-Series Forecasting on CPU, Traffic, & PPPoE Stability) ----
+  function computeAiPredictions(c, cfg) {
+    if (!c || !c.updated || c.error) return [];
+    const preds = [];
+    const sm = c.summary();
+    const cpuArr = (c.hist?.cpu || []).slice(-30); // last ~5 mins (30 * 10s)
+    const rxArr = (c.hist?.rx || []).slice(-30);
+    const onArr = (c.hist?.online || []).slice(-30);
+
+    // 1. CPU Trend Forecast
+    if (cpuArr.length >= 6) {
+      const half = Math.floor(cpuArr.length / 2);
+      const firstAvg = cpuArr.slice(0, half).reduce((a, b) => a + b, 0) / half;
+      const secondAvg = cpuArr.slice(half).reduce((a, b) => a + b, 0) / (cpuArr.length - half);
+      const curCpu = sm.router.cpu || 0;
+      const delta = secondAvg - firstAvg;
+      if (delta >= 8 && curCpu >= 45) {
+        const estMins = Math.max(2, Math.round(((cfg.cpuThreshold - curCpu) / Math.max(1, delta)) * 5));
+        preds.push({
+          type: 'cpu_spike',
+          risk: curCpu >= cfg.cpuThreshold ? 'high' : 'medium',
+          title: `Prediksi AI: Tren Kenaikan Beban CPU (+${delta.toFixed(1)}%)`,
+          detail: curCpu >= cfg.cpuThreshold
+            ? `CPU sudah berada di zona merah (${curCpu}%). Tren beban meningkat dari rata-rata ${firstAvg.toFixed(0)}% ke ${secondAvg.toFixed(0)}%.`
+            : `Beban CPU naik konsisten dari ${firstAvg.toFixed(0)}% ke ${secondAvg.toFixed(0)}%. Jika tren berlanjut, diperkirakan menyentuh ambang ${cfg.cpuThreshold}% dalam ~${estMins} menit.`,
+          recommendation: `Siapkan pengecekan /tool/profile dan pantau kemungkinan lonjakan paket kecil (PPS tinggi) atau proses firewall.`,
+        });
+      } else {
+        preds.push({
+          type: 'cpu_stable',
+          risk: 'low',
+          title: `Prediksi Beban CPU: Stabil (${curCpu}%)`,
+          detail: `Rata-rata beban CPU bergerak tenang di kisaran ${secondAvg.toFixed(1)}% (kapasitas aman s/d ${cfg.cpuThreshold}%).`,
+          recommendation: `Kapasitas komputasi router sangat memadai untuk beban trafik saat ini.`,
+        });
+      }
+    }
+
+    // 2. Bandwidth / Traffic Trend Forecast
+    if (rxArr.length >= 6) {
+      const half = Math.floor(rxArr.length / 2);
+      const firstRx = rxArr.slice(0, half).reduce((a, b) => a + b, 0) / half;
+      const secondRx = rxArr.slice(half).reduce((a, b) => a + b, 0) / (rxArr.length - half);
+      const curRx = rxArr[rxArr.length - 1] || 0;
+      const pctChange = firstRx > 1e6 ? ((secondRx - firstRx) / firstRx) * 100 : 0;
+      if (pctChange >= 25 && curRx > 10e6) {
+        preds.push({
+          type: 'traffic_surge',
+          risk: 'medium',
+          title: `Prediksi Trafik: Lonjakan Bandwidth +${pctChange.toFixed(0)}%`,
+          detail: `Trafik unduh (Rx) meningkat cepat dari ${fmtBps(firstRx)} menjadi ${fmtBps(secondRx)} (Saat ini: ${fmtBps(curRx)}).`,
+          recommendation: `Pantau kapasitas port uplink utama agar tidak terjadi saturasi / bottleneck latency pada jam sibuk.`,
+        });
+      } else {
+        preds.push({
+          type: 'traffic_normal',
+          risk: 'low',
+          title: `Proyeksi Trafik Bandwidth: Normal (${fmtBps(curRx)})`,
+          detail: `Distribusi trafik Rx/Tx berjalan wajar tanpa lonjakan DDoS atau anomali saturasi port.`,
+          recommendation: `Aliran trafik terkendali.`,
+        });
+      }
+    }
+
+    // 3. PPPoE Session Stability & Optical Distribution Forecast
+    if (onArr.length >= 4) {
+      const maxOn = Math.max(...onArr);
+      const curOn = sm.pppoe.online || 0;
+      const dropDiff = maxOn - curOn;
+      if (dropDiff >= Math.max(3, cfg.massDropThreshold)) {
+        preds.push({
+          type: 'pppoe_drop_trend',
+          risk: 'high',
+          title: `Anomali Sesi PPPoE: Penurunan -${dropDiff} Pelanggan Aktif`,
+          detail: `Jumlah sesi PPPoE turun dari ${fmtN(maxOn)} menjadi ${fmtN(curOn)} dalam beberapa menit terakhir.`,
+          recommendation: `Waspadai gangguan bertahap pada jalur distribusi ODP/PON atau penurunan tegangan listrik di area pelanggan.`,
+        });
+      } else {
+        preds.push({
+          type: 'pppoe_stable',
+          risk: 'low',
+          title: `Stabilitas Pelanggan PPPoE: ${sm.pppoe.pct}% Online`,
+          detail: `${fmtN(sm.pppoe.online)} pelanggan aktif dari ${fmtN(sm.pppoe.enabled)} secret (${fmtN(sm.pppoe.offline)} offline).`,
+          recommendation: `Jaringan akses pelanggan stabil.`,
+        });
+      }
+    }
+
+    return preds;
   }
 
   // Extract common prefix or area from list of usernames (e.g., "odp03_budi", "odp03_andi" -> "odp03")
@@ -355,6 +451,7 @@ function createVirtualNoc({ DB, collectors, queueTelegram, sendTelegramMessage }
     st.healthScore = score;
     st.grade = grade;
     st.activeIssues = issues;
+    st.predictions = computeAiPredictions(c, cfg);
 
     if (issues.some((x) => x.level === 'critical')) {
       st.statusText = `🚨 Menangani ${issues.filter((x) => x.level === 'critical').length} Insiden Kritis`;
@@ -364,7 +461,7 @@ function createVirtualNoc({ DB, collectors, queueTelegram, sendTelegramMessage }
       st.currentTask = `Mengawasi stabilitas sesi & perangkat ${rName}`;
     } else {
       st.statusText = `✅ Jaringan Stabil & Terkendali`;
-      st.currentTask = `Patroli rutin ${ fmtN(sm.pppoe.online) } sesi PPPoE & ${enPops.length} POP`;
+      st.currentTask = `Patroli AI rutin ${fmtN(sm.pppoe.online)} sesi PPPoE & ${enPops.length} POP`;
     }
   }
 
@@ -472,18 +569,44 @@ function createVirtualNoc({ DB, collectors, queueTelegram, sendTelegramMessage }
     }
   }
 
-  // Optional External LLM call (Gemini / OpenAI / Groq / DeepSeek) with automatic fallback to Built-in Smart Engine
+  // LLM AI Engine Call (Supports Free Zero-Key Cloud AI, Gemini, OpenAI, Groq, DeepSeek, & Local Ollama)
   function callExternalAi({ provider, apiKey, model, systemPrompt, userMessage }) {
     return new Promise((resolve, reject) => {
-      let host = '', path = '', headers = { 'Content-Type': 'application/json' }, bodyObj = {};
-      if (provider === 'gemini') {
+      let useHttp = false, host = '', port = 443, path = '', headers = { 'Content-Type': 'application/json' }, bodyObj = {};
+      if (provider === 'free_ai') {
+        host = 'text.pollinations.ai';
+        path = '/openai';
+        bodyObj = {
+          model: model || 'openai',
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userMessage },
+          ],
+          temperature: 0.3,
+        };
+      } else if (provider === 'ollama') {
+        const rawUrl = apiKey && /^https?:\/\//i.test(apiKey) ? apiKey : 'http://127.0.0.1:11434';
+        const u = new URL('/v1/chat/completions', rawUrl);
+        useHttp = u.protocol === 'http:';
+        host = u.hostname;
+        port = +(u.port || (useHttp ? 80 : 443));
+        path = u.pathname;
+        bodyObj = {
+          model: model || 'llama3.2',
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userMessage },
+          ],
+          temperature: 0.3,
+        };
+      } else if (provider === 'gemini') {
         const mdl = model || 'gemini-2.5-flash';
         host = 'generativelanguage.googleapis.com';
         path = `/v1beta/models/${encodeURIComponent(mdl)}:generateContent?key=${encodeURIComponent(apiKey)}`;
         bodyObj = {
           system_instruction: { parts: [{ text: systemPrompt }] },
           contents: [{ role: 'user', parts: [{ text: userMessage }] }],
-          generationConfig: { temperature: 0.3, maxOutputTokens: 900 },
+          generationConfig: { temperature: 0.3, maxOutputTokens: 1000 },
         };
       } else {
         // OpenAI-compatible (openai, groq, deepseek)
@@ -506,13 +629,14 @@ function createVirtualNoc({ DB, collectors, queueTelegram, sendTelegramMessage }
             { role: 'user', content: userMessage },
           ],
           temperature: 0.3,
-          max_tokens: 900,
+          max_tokens: 1000,
         };
       }
 
       const payload = Buffer.from(JSON.stringify(bodyObj));
       headers['Content-Length'] = payload.length;
-      const req = https.request({ host, port: 443, path, method: 'POST', timeout: 18000, headers }, (res) => {
+      const lib = useHttp ? http : https;
+      const req = lib.request({ host, port, path, method: 'POST', timeout: 22000, headers }, (res) => {
         const chunks = [];
         res.on('data', (c) => chunks.push(c));
         res.on('end', () => {
@@ -525,13 +649,16 @@ function createVirtualNoc({ DB, collectors, queueTelegram, sendTelegramMessage }
             if (provider === 'gemini') {
               const txt = j.candidates?.[0]?.content?.parts?.map((p) => p.text).join('') || '';
               if (!txt) return reject(new Error('Respons AI kosong'));
-              return resolve(txt.trim());
+              return resolve({ text: txt.trim(), model: model || 'gemini-2.5-flash' });
             } else {
               const txt = j.choices?.[0]?.message?.content || '';
               if (!txt) return reject(new Error('Respons AI kosong'));
-              return resolve(txt.trim());
+              return resolve({ text: txt.trim(), model: j.model || model || provider });
             }
           } catch (e) {
+            if (res.statusCode === 200 && raw.trim().length > 10 && !raw.trim().startsWith('{')) {
+              return resolve({ text: raw.trim(), model: provider });
+            }
             reject(new Error(`Gagal memproses respons AI: ${e.message}`));
           }
         });
@@ -758,31 +885,92 @@ function createVirtualNoc({ DB, collectors, queueTelegram, sendTelegramMessage }
 
     // Built-in engine always handles specific user lookup first so exact DB records are included
     const builtinReply = answerWithBuiltinEngine(cleanMsg, c, cfg);
+    const provider = cfg.aiProvider || 'free_ai';
+    const canCallLlm = provider === 'free_ai' || provider === 'ollama' || (provider !== 'builtin' && !!cfg.aiApiKey);
 
-    if (cfg.aiProvider && cfg.aiProvider !== 'builtin' && cfg.aiApiKey) {
+    if (canCallLlm) {
       try {
-        const sysPrompt = buildAiSystemPrompt(c, cfg) + `\n\nREFERENSI ANALISA BUILT-IN NOC:\n${builtinReply}`;
-        reply = await callExternalAi({
-          provider: cfg.aiProvider,
+        const st = getState(rid);
+        const predLines = (st.predictions || []).map((p) => `- ${p.title}: ${p.detail} (${p.recommendation})`).join('\n');
+        const sysPrompt = buildAiSystemPrompt(c, cfg)
+          + (predLines ? `\n\nPREDIKSI TREN & ANOMALI AI SAAT INI:\n${predLines}` : '')
+          + `\n\nREFERENSI DATA FAKTUAL BUILT-IN NOC (Gunakan angka-angka ini secara akurat dalam jawaban Anda):\n${builtinReply}`;
+        const aiRes = await callExternalAi({
+          provider,
           apiKey: cfg.aiApiKey,
           model: cfg.aiModel,
           systemPrompt: sysPrompt,
           userMessage: cleanMsg,
         });
-        engineUsed = cfg.aiProvider;
+        reply = aiRes.text;
+        engineUsed = aiRes.model || provider;
+        st.lastAiModel = engineUsed;
       } catch (e) {
         console.warn('[vnoc] AI fallback to builtin:', e.message);
-        reply = builtinReply + `\n\n*(Catatan: Menggunakan Built-in Smart Engine karena koneksi AI ${cfg.aiProvider} gagal: ${e.message})*`;
+        reply = builtinReply + `\n\n*(Catatan: Dijawab oleh Mesin Smart NOC Internal karena layanan AI Cloud sedang sibuk: ${e.message})*`;
       }
     } else {
       reply = builtinReply;
     }
 
     const savedReply = saveHistory
-      ? DB.addNocChat({ router_id: rid, sender: cfg.name, role: 'assistant', text: reply, source })
-      : { id: 0, router_id: rid, ts: Date.now(), sender: cfg.name, role: 'assistant', text: reply, source };
+      ? DB.addNocChat({ router_id: rid, sender: `${cfg.name} [AI]`, role: 'assistant', text: reply, source })
+      : { id: 0, router_id: rid, ts: Date.now(), sender: `${cfg.name} [AI]`, role: 'assistant', text: reply, source };
 
     return { reply, message: savedReply, engineUsed };
+  }
+
+  // Deep AI Root Cause Analysis & Network Optimization Audit (One-click AI Insight)
+  async function generateAiDeepAnalysis(routerId) {
+    const cfg = DB.getNocSettings();
+    const c = collectors.get(routerId) || [...collectors.values()][0] || null;
+    if (!c) throw new Error('Belum ada router aktif untuk dianalisa AI');
+    const st = getState(c.id);
+    patrolCollector(c, cfg);
+
+    const provider = cfg.aiProvider === 'builtin' ? 'free_ai' : (cfg.aiProvider || 'free_ai');
+    const predLines = (st.predictions || []).map((p) => `- ${p.title}: ${p.detail}`).join('\n');
+    const sysPrompt = buildAiSystemPrompt(c, cfg) + (predLines ? `\n\nPREDIKSI TREN:\n${predLines}` : '');
+    const prompt = [
+      `Lakukan Analisa Mendalam (AI Root Cause Analysis & Predictive Audit) untuk router "${c.r.name}" sekarang.`,
+      `Tuliskan dalam Bahasa Indonesia yang terstruktur dengan 4 poin singkat:`,
+      `1. **Diagnosa Kesehatan & Akar Masalah (RCA)**: Analisa kondisi CPU, RAM, suhu, PPPoE online/offline, dan POP.`,
+      `2. **Analisa Pelanggan Flapping / Gangguan**: Evaluasi pola user yang putus atau offline.`,
+      `3. **Prediksi Risiko & Kapasitas**: Proyeksi potensi bottleneck trafik atau gangguan yang perlu diantisipasi.`,
+      `4. **Rekomendasi Tindakan Teknis MikroTik**: Langkah konkret yang harus dilakukan engineer NOC sekarang.`,
+    ].join('\n');
+
+    let insightText = '';
+    let modelUsed = 'builtin';
+    try {
+      const aiRes = await callExternalAi({
+        provider,
+        apiKey: cfg.aiApiKey,
+        model: cfg.aiModel,
+        systemPrompt: sysPrompt,
+        userMessage: prompt,
+      });
+      insightText = aiRes.text;
+      modelUsed = aiRes.model || provider;
+    } catch (e) {
+      insightText = answerWithBuiltinEngine('Bagaimana kondisi kesehatan jaringan sekarang?', c, cfg)
+        + `\n\n**Prediksi Tren & Anomali:**\n` + (st.predictions || []).map((p) => `• **${p.title}**: ${p.detail}`).join('\n');
+    }
+
+    st.lastAiInsight = insightText;
+    st.lastAiInsightAt = Date.now();
+    st.lastAiModel = modelUsed;
+
+    DB.addNocLog({
+      router_id: c.id,
+      level: st.activeIssues.some((x) => x.level === 'critical') ? 'warn' : 'info',
+      category: 'ai-analysis',
+      title: `✨ Hasil Analisa Mendalam Kecerdasan Buatan (AI RCA & Prediksi)`,
+      detail: insightText,
+      action: `Model AI: ${modelUsed} · Skor Kesehatan: ${st.healthScore}/100 (Grade ${st.grade})`,
+    });
+
+    return { insight: insightText, model: modelUsed, timestamp: st.lastAiInsightAt, overview: getOverview(c.id) };
   }
 
   // ---- Two-Way Interactive Telegram Bot Polling ----
@@ -926,6 +1114,10 @@ function createVirtualNoc({ DB, collectors, queueTelegram, sendTelegramMessage }
         currentTask: cfg.enabled ? st.currentTask : 'Patroli otomatis dinonaktifkan',
         lastPatrol: st.lastPatrol,
         activeIssues: st.activeIssues,
+        predictions: st.predictions || [],
+        lastAiInsight: st.lastAiInsight || '',
+        lastAiInsightAt: st.lastAiInsightAt || 0,
+        lastAiModel: st.lastAiModel || cfg.aiProvider || 'free_ai',
         unackedCount,
       },
       logs,
@@ -974,6 +1166,7 @@ function createVirtualNoc({ DB, collectors, queueTelegram, sendTelegramMessage }
     patrolCollector,
     onPppoeBatchChange,
     generateShiftReport,
+    generateAiDeepAnalysis,
     chat,
     getOverview,
   };

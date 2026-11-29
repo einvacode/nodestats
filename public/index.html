@@ -499,16 +499,43 @@ try {
           </div>
 
           <div class="flex items-center gap-1.5 flex-wrap">
-            <button id="vnocPatrolBtn" type="button" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium inline-flex items-center gap-1.5">
-              <span>🔍 Patroli Sekarang</span>
+            <button id="vnocAiAnalyzeBtn" type="button" class="px-3 py-2 rounded-lg bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 text-white text-xs font-semibold shadow-sm inline-flex items-center gap-1.5">
+              <span>✨ Analisa AI Mendalam</span>
             </button>
-            <button id="vnocReportBtn" type="button" class="px-3 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-medium inline-flex items-center gap-1.5">
-              <span>📋 Buat Laporan Shift</span>
+            <button id="vnocPatrolBtn" type="button" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium inline-flex items-center gap-1.5">
+              <span>🔍 Patroli</span>
+            </button>
+            <button id="vnocReportBtn" type="button" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium inline-flex items-center gap-1.5">
+              <span>📋 Laporan Shift</span>
             </button>
             <button id="vnocConfigToggleBtn" type="button" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium" title="Pengaturan Karyawan Virtual NOC">
-              ⚙️ Konfigurasi
+              ⚙️ Konfigurasi AI
             </button>
           </div>
+        </div>
+      </div>
+
+      <!-- AI Anomaly & Trend Predictor Cards -->
+      <div id="vnocPredBox" class="mt-4 pt-3.5 border-t border-slate-800 space-y-2">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div class="text-xs font-semibold uppercase tracking-wider text-sky-400 flex items-center gap-1.5">
+            <span>🧠 AI Anomaly &amp; Trend Predictor (Proyeksi Real-Time)</span>
+          </div>
+          <span id="vnocAiModelLabel" class="text-[11px] text-slate-400 font-mono">Engine: AI Cloud Gratis (Zero-Key)</span>
+        </div>
+        <div id="vnocPredList" class="grid grid-cols-1 md:grid-cols-3 gap-2.5"></div>
+      </div>
+
+      <!-- Deep AI Root Cause Analysis Result Box -->
+      <div id="vnocAiInsightBox" class="hidden mt-4 pt-3.5 border-t border-slate-800">
+        <div class="p-3.5 sm:p-4 rounded-xl bg-sky-950/20 border border-sky-500/40 space-y-2">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="text-xs sm:text-sm font-bold text-sky-300 flex items-center gap-1.5">
+              <span>✨ Hasil Analisa Mendalam Kecerdasan Buatan (AI RCA &amp; Rekomendasi)</span>
+            </div>
+            <span id="vnocAiInsightMeta" class="text-[11px] text-slate-400 font-mono"></span>
+          </div>
+          <div id="vnocAiInsightBody" class="text-xs sm:text-sm text-slate-200 leading-relaxed"></div>
         </div>
       </div>
 
@@ -562,21 +589,23 @@ try {
           <input id="vnocSetShiftHours" placeholder="08:00,20:00" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 font-mono text-xs focus:outline-none focus:border-sky-500">
         </label>
         <label class="space-y-1">
-          <span class="text-xs text-slate-400">Mode Otak / Kecerdasan NOC</span>
+          <span class="text-xs text-slate-400">Mode Otak / Kecerdasan Buatan (AI)</span>
           <select id="vnocSetAiProvider" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-sky-500">
-            <option value="builtin">Built-in Smart NOC Engine (Gratis &amp; Instan)</option>
-            <option value="gemini">Hybrid + Google Gemini AI</option>
-            <option value="openai">Hybrid + OpenAI (ChatGPT)</option>
-            <option value="groq">Hybrid + Groq Cloud (Llama 3)</option>
-            <option value="deepseek">Hybrid + DeepSeek AI</option>
+            <option value="free_ai">✨ AI Cloud Gratis Otomatis (Tanpa API Key - Langsung Aktif)</option>
+            <option value="gemini">Google Gemini AI (API Key)</option>
+            <option value="openai">OpenAI ChatGPT (API Key)</option>
+            <option value="groq">Groq Cloud Llama 3 (API Key)</option>
+            <option value="deepseek">DeepSeek AI (API Key)</option>
+            <option value="ollama">Ollama AI Lokal (Server Sendiri)</option>
+            <option value="builtin">Rule-Based Smart NOC (Offline Tanpa LLM)</option>
           </select>
         </label>
       </div>
 
       <div id="vnocAiKeyBox" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl bg-slate-950/60 border border-slate-800 text-sm">
         <label class="space-y-1">
-          <span class="text-xs text-slate-400">API Key AI (Opsional — Otomatis Fallback ke Built-in jika kosong/limit)</span>
-          <input id="vnocSetAiKey" type="password" autocomplete="off" placeholder="Masukkan API Key Gemini / OpenAI / Groq / DeepSeek" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 font-mono text-xs focus:outline-none focus:border-sky-500">
+          <span class="text-xs text-slate-400">API Key AI / URL Ollama (Kosongkan jika memakai AI Cloud Gratis)</span>
+          <input id="vnocSetAiKey" type="password" autocomplete="off" placeholder="API Key Gemini/OpenAI/Groq atau http://127.0.0.1:11434" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 font-mono text-xs focus:outline-none focus:border-sky-500">
         </label>
         <label class="space-y-1">
           <span class="text-xs text-slate-400">Nama Model AI (Kosongkan untuk default terbaik)</span>
@@ -2419,9 +2448,20 @@ function renderVnocOverview(d) {
   $('vnocTaskText').textContent = emp.currentTask || 'Patroli rutin';
   $('vnocLastPatrol').textContent = emp.lastPatrol ? 'Patroli: ' + new Date(emp.lastPatrol).toLocaleTimeString('id-ID') : '';
 
-  const provLabels = { builtin: 'Built-in Smart Engine', gemini: 'Hybrid + Gemini AI', openai: 'Hybrid + OpenAI', groq: 'Hybrid + Groq Llama 3', deepseek: 'Hybrid + DeepSeek AI' };
-  $('vnocEngineBadge').textContent = provLabels[set.aiProvider] || 'Smart Hybrid NOC';
-  $('vnocDutyBadge').textContent = emp.enabled ? '● ON DUTY 24/7' : '⏸ ISTIRAHAT';
+  const provLabels = {
+    free_ai: '✨ AI Cloud Gratis (Zero-Key LLM)',
+    gemini: '✨ Google Gemini AI',
+    openai: '✨ OpenAI ChatGPT',
+    groq: '✨ Groq Llama 3 AI',
+    deepseek: '✨ DeepSeek AI',
+    ollama: '✨ Ollama Local AI',
+    builtin: 'Rule-Based Smart NOC',
+  };
+  $('vnocEngineBadge').textContent = provLabels[set.aiProvider || 'free_ai'] || '✨ AI Cloud Gratis';
+  if ($('vnocAiModelLabel')) {
+    $('vnocAiModelLabel').textContent = `Otak AI Aktif: ${provLabels[set.aiProvider || 'free_ai'] || set.aiProvider}${emp.lastAiModel && emp.lastAiModel !== set.aiProvider ? ` (${emp.lastAiModel})` : ''}`;
+  }
+  $('vnocDutyBadge').textContent = emp.enabled ? '● AI ON DUTY 24/7' : '⏸ ISTIRAHAT';
   $('vnocDutyBadge').className = 'px-2 py-0.5 rounded-md text-[11px] font-semibold ' + (emp.enabled ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-400');
   $('vnocOnlineDot').className = 'absolute -bottom-0.5 -right-0.5 h-4 w-4 rounded-full ring-2 ring-slate-900 ' + (emp.enabled ? 'bg-emerald-400 animate-pulse' : 'bg-slate-500');
 
@@ -2435,6 +2475,38 @@ function renderVnocOverview(d) {
       : score >= 65 ? 'bg-amber-500/20 border-amber-500/40 text-amber-300'
       : 'bg-rose-500/20 border-rose-500/40 text-rose-300'
   );
+
+  // Render AI Anomaly & Trend Predictions
+  const preds = emp.predictions || [];
+  if ($('vnocPredBox')) {
+    $('vnocPredBox').classList.toggle('hidden', !preds.length);
+    $('vnocPredList').innerHTML = preds.map((p) => {
+      const style = p.risk === 'high'
+        ? 'bg-rose-950/30 border-rose-500/40 text-rose-300'
+        : p.risk === 'medium'
+        ? 'bg-amber-500/10 border-amber-500/30 text-amber-300'
+        : 'bg-slate-950/60 border-slate-800 text-emerald-400';
+      const icon = p.risk === 'high' ? '🚨' : p.risk === 'medium' ? '⚠️' : '📈';
+      return `<div class="p-3 rounded-xl border ${style} space-y-1">
+        <div class="font-semibold text-xs flex items-center justify-between gap-1.5">
+          <span>${icon} ${esc(p.title)}</span>
+        </div>
+        <p class="text-[11px] text-slate-300 leading-relaxed">${esc(p.detail)}</p>
+        <p class="text-[11px] text-sky-400"><b>Proyeksi AI:</b> ${esc(p.recommendation)}</p>
+      </div>`;
+    }).join('');
+  }
+
+  // Render Deep AI Root Cause Analysis Insight Box if available
+  if ($('vnocAiInsightBox')) {
+    if (emp.lastAiInsight) {
+      $('vnocAiInsightBox').classList.remove('hidden');
+      $('vnocAiInsightMeta').textContent = `${emp.lastAiModel ? 'Model: ' + emp.lastAiModel + ' · ' : ''}${emp.lastAiInsightAt ? new Date(emp.lastAiInsightAt).toLocaleTimeString('id-ID') : ''}`;
+      $('vnocAiInsightBody').innerHTML = formatNocMarkdown(emp.lastAiInsight);
+    } else {
+      $('vnocAiInsightBox').classList.add('hidden');
+    }
+  }
 
   // Active Issues
   const issues = emp.activeIssues || [];
@@ -2462,14 +2534,15 @@ function renderVnocOverview(d) {
     $('vnocSetMassDrop').value = set.massDropThreshold || 5;
     $('vnocSetFlap').value = set.flapThreshold || 4;
     $('vnocSetShiftHours').value = set.shiftHours || '08:00,20:00';
-    $('vnocSetAiProvider').value = set.aiProvider || 'builtin';
+    $('vnocSetAiProvider').value = set.aiProvider || 'free_ai';
     $('vnocSetAiKey').value = set.aiApiKey || '';
     $('vnocSetAiModel').value = set.aiModel || '';
     $('vnocSetEnabled').checked = set.enabled !== false;
     $('vnocSetShiftReport').checked = set.shiftReportEnabled !== false;
     $('vnocSetTgIncident').checked = set.tgAlertIncident !== false;
     $('vnocSetTgInteractive').checked = set.tgBotInteractive !== false;
-    $('vnocAiKeyBox').classList.toggle('hidden', ($('vnocSetAiProvider').value || 'builtin') === 'builtin');
+    const prov = $('vnocSetAiProvider').value || 'free_ai';
+    $('vnocAiKeyBox').classList.toggle('hidden', prov === 'builtin' || prov === 'free_ai');
   }
 
   // Render Logs
@@ -2579,8 +2652,21 @@ $('vnocPatrolBtn').onclick = async () => {
     if (r.ok) renderVnocOverview(await r.json());
   } catch (e) { console.error(e); }
   $('vnocPatrolBtn').disabled = false;
-  $('vnocPatrolBtn').innerHTML = '<span>🔍 Patroli Sekarang</span>';
+  $('vnocPatrolBtn').innerHTML = '<span>🔍 Patroli</span>';
 };
+if ($('vnocAiAnalyzeBtn')) {
+  $('vnocAiAnalyzeBtn').onclick = async () => {
+    $('vnocAiAnalyzeBtn').disabled = true;
+    $('vnocAiAnalyzeBtn').textContent = '🧠 AI Sedang Menganalisa…';
+    try {
+      const r = await rq('/api/noc/ai-analyze', { method: 'POST' });
+      const d = await r.json();
+      if (d.overview) renderVnocOverview(d.overview);
+    } catch (e) { console.error(e); }
+    $('vnocAiAnalyzeBtn').disabled = false;
+    $('vnocAiAnalyzeBtn').innerHTML = '<span>✨ Analisa AI Mendalam</span>';
+  };
+}
 $('vnocReportBtn').onclick = async () => {
   $('vnocReportBtn').disabled = true;
   $('vnocReportBtn').textContent = '⏳ Menyusun…';
@@ -2616,7 +2702,8 @@ $('vnocConfigCloseBtn').onclick = () => {
   $('vnocSettingsForm').classList.add('hidden');
 };
 $('vnocSetAiProvider').onchange = () => {
-  $('vnocAiKeyBox').classList.toggle('hidden', $('vnocSetAiProvider').value === 'builtin');
+  const prov = $('vnocSetAiProvider').value;
+  $('vnocAiKeyBox').classList.toggle('hidden', prov === 'builtin' || prov === 'free_ai');
 };
 $('vnocSettingsForm').onsubmit = async (e) => {
   e.preventDefault();
