@@ -511,8 +511,8 @@ try {
           </div>
         </div>
 
-        <div class="flex items-center justify-between sm:justify-end gap-3 pt-3 lg:pt-0 border-t border-slate-800 lg:border-t-0 shrink-0 flex-wrap">
-          <div class="flex items-center gap-3 px-3.5 py-2 rounded-xl bg-slate-950/70 border border-slate-800">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between lg:justify-end gap-3 pt-3 lg:pt-0 border-t border-slate-800 lg:border-t-0 shrink-0">
+          <div class="flex items-center justify-between sm:justify-start gap-3 px-3.5 py-2 rounded-xl bg-slate-950/70 border border-slate-800">
             <div>
               <div class="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Skor Kesehatan</div>
               <div class="flex items-baseline gap-1.5">
@@ -523,20 +523,20 @@ try {
             <div id="vnocGradeBox" class="h-10 w-10 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 grid place-items-center text-lg font-extrabold">A</div>
           </div>
 
-          <div class="flex items-center gap-1.5 flex-wrap">
-            <button id="vnocAiAnalyzeBtn" type="button" class="px-3 py-2 rounded-lg bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 text-white text-xs font-semibold shadow-sm inline-flex items-center gap-1.5">
+          <div class="grid grid-cols-2 sm:flex sm:items-center gap-1.5 sm:flex-wrap">
+            <button id="vnocAiAnalyzeBtn" type="button" class="col-span-2 sm:col-span-1 px-3 py-2 rounded-lg bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 text-white text-xs font-semibold shadow-sm inline-flex items-center justify-center gap-1.5">
               <span>✨ Analisa AI Mendalam</span>
             </button>
-            <button id="vnocTestCallBtn" type="button" class="px-3 py-2 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 text-xs font-semibold inline-flex items-center gap-1.5" title="Simulasi Panggilan Telepon Darurat AI">
+            <button id="vnocTestCallBtn" type="button" class="px-2.5 sm:px-3 py-2 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 text-xs font-semibold inline-flex items-center justify-center gap-1.5" title="Simulasi Panggilan Telepon Darurat AI">
               <span>📞 Tes Telepon AI</span>
             </button>
-            <button id="vnocPatrolBtn" type="button" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium inline-flex items-center gap-1.5">
+            <button id="vnocPatrolBtn" type="button" class="px-2.5 sm:px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium inline-flex items-center justify-center gap-1.5">
               <span>🔍 Patroli</span>
             </button>
-            <button id="vnocReportBtn" type="button" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium inline-flex items-center gap-1.5">
+            <button id="vnocReportBtn" type="button" class="px-2.5 sm:px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium inline-flex items-center justify-center gap-1.5">
               <span>📋 Laporan Shift</span>
             </button>
-            <button id="vnocConfigToggleBtn" type="button" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium" title="Pengaturan Karyawan Virtual NOC">
+            <button id="vnocConfigToggleBtn" type="button" class="px-2.5 sm:px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium inline-flex items-center justify-center" title="Pengaturan Karyawan Virtual NOC">
               ⚙️ Konfigurasi AI
             </button>
           </div>
@@ -593,130 +593,134 @@ try {
 
     <!-- INTERACTIVE 2D VIRTUAL NOC OFFICE & CONTROL ROOM -->
     <section id="vofficeSection" class="rounded-2xl bg-slate-900 border border-slate-800 overflow-hidden shadow-xl">
-      <div class="px-4 sm:px-6 py-3.5 border-b border-slate-800 flex items-center justify-between gap-3 flex-wrap bg-slate-950/60">
-        <div class="flex items-center gap-2.5">
-          <span class="h-3 w-3 rounded-full bg-emerald-400 animate-ping"></span>
-          <h3 class="text-xs sm:text-base font-bold uppercase tracking-wider text-sky-400">🏢 Ruang Kantor &amp; Pusat Komando Virtual NOC (Live 24/7)</h3>
+      <div class="px-3.5 sm:px-6 py-3 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-slate-950/60">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="h-2.5 w-2.5 sm:h-3 sm:w-3 rounded-full bg-emerald-400 animate-ping shrink-0"></span>
+            <h3 class="text-xs sm:text-base font-bold uppercase tracking-wider text-sky-400 truncate">🏢 Ruang Kantor &amp; Pusat Komando NOC</h3>
+          </div>
+          <button type="button" id="vofficeFullscreenBtn" class="sm:hidden px-2.5 py-1 rounded-lg bg-sky-600/20 border border-sky-500/40 text-sky-300 text-[11px] font-semibold shrink-0">⛶ Full</button>
         </div>
-        <div class="flex items-center gap-2 text-xs text-slate-400 flex-wrap">
-          <span class="hidden xl:inline">Klik stasiun untuk menyuruh Karyawan Virtual memeriksa area:</span>
-          <button type="button" data-voffice-go="wall" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-sky-600/30 hover:text-sky-300 border border-slate-700 font-medium transition">🖥 Layar Monitor</button>
-          <button type="button" data-voffice-go="desk" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-sky-600/30 hover:text-sky-300 border border-slate-700 font-medium transition">💻 Meja AI NOC</button>
-          <button type="button" data-voffice-go="rack" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-sky-600/30 hover:text-sky-300 border border-slate-700 font-medium transition">🗄 Rak Server &amp; OLT</button>
-          <button type="button" data-voffice-go="board" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-sky-600/30 hover:text-sky-300 border border-slate-700 font-medium transition">📊 Papan Prediksi AI</button>
-          <button type="button" id="vofficeFullscreenBtn" class="px-3 py-1 rounded-lg bg-sky-600/20 hover:bg-sky-600/30 border border-sky-500/40 text-sky-300 font-semibold transition" title="Buka Ruang Kantor Layar Penuh">⛶ Layar Penuh</button>
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar text-[11px] sm:text-xs text-slate-400 pb-0.5 sm:pb-0">
+          <span class="hidden xl:inline shrink-0">Pindahkan petugas ke:</span>
+          <button type="button" data-voffice-go="wall" class="px-2.5 sm:px-3 py-1 rounded-lg bg-slate-800 hover:bg-sky-600/30 hover:text-sky-300 border border-slate-700 font-medium whitespace-nowrap shrink-0 transition">🖥 Monitor</button>
+          <button type="button" data-voffice-go="desk" class="px-2.5 sm:px-3 py-1 rounded-lg bg-slate-800 hover:bg-sky-600/30 hover:text-sky-300 border border-slate-700 font-medium whitespace-nowrap shrink-0 transition">💻 Meja AI</button>
+          <button type="button" data-voffice-go="rack" class="px-2.5 sm:px-3 py-1 rounded-lg bg-slate-800 hover:bg-sky-600/30 hover:text-sky-300 border border-slate-700 font-medium whitespace-nowrap shrink-0 transition">🗄 Rak OLT</button>
+          <button type="button" data-voffice-go="board" class="px-2.5 sm:px-3 py-1 rounded-lg bg-slate-800 hover:bg-sky-600/30 hover:text-sky-300 border border-slate-700 font-medium whitespace-nowrap shrink-0 transition">📊 Prediksi</button>
+          <button type="button" id="vofficeFullscreenBtnDesktop" class="hidden sm:inline-flex px-3 py-1 rounded-lg bg-sky-600/20 hover:bg-sky-600/30 border border-sky-500/40 text-sky-300 font-semibold whitespace-nowrap shrink-0 transition" title="Buka Ruang Kantor Layar Penuh">⛶ Layar Penuh</button>
         </div>
       </div>
 
-      <!-- 2D Office Floor Canvas (Spacious Widescreen Layout) -->
-      <div id="vofficeStage" class="relative w-full min-h-[450px] sm:min-h-[480px] lg:min-h-[520px] overflow-hidden select-none p-4 sm:p-6 lg:p-8 flex flex-col justify-between gap-8">
-        <!-- Top Row: 4 Interactive NOC Office Stations -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 z-10">
+      <!-- 2D Office Floor Canvas (Responsive Mobile 2x2 + Dynamic Flow Corridor, Zero Overlap) -->
+      <div id="vofficeStage" class="relative w-full overflow-hidden select-none p-3 sm:p-6 lg:p-8 flex flex-col justify-between gap-4 sm:gap-7">
+        <!-- Top Row: 4 Interactive NOC Office Stations (2 cols on mobile, 4 cols on desktop) -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-5 z-10">
           <!-- Station 1: Big Wall Monitor (PPPoE & Traffic) -->
-          <div data-voffice-station="wall" class="cursor-pointer group rounded-2xl bg-slate-950/90 border border-slate-700/80 hover:border-sky-500 p-4 sm:p-5 transition shadow-xl">
-            <div class="flex items-center justify-between text-xs text-slate-400 mb-3">
-              <span class="font-bold text-sky-400 group-hover:underline tracking-wide">🖥 WALL MONITOR NOC</span>
-              <span id="voWallLed" class="h-2.5 w-2.5 rounded-full bg-emerald-400 vnoc-led-fast"></span>
+          <div data-voffice-station="wall" class="cursor-pointer group rounded-xl sm:rounded-2xl bg-slate-950/90 border border-slate-700/80 hover:border-sky-500 p-2.5 sm:p-5 transition shadow-lg">
+            <div class="flex items-center justify-between text-[10px] sm:text-xs text-slate-400 mb-2 sm:mb-3 gap-1">
+              <span class="font-bold text-sky-400 group-hover:underline truncate">🖥 MONITOR NOC</span>
+              <span id="voWallLed" class="h-2 w-2 sm:h-2.5 sm:w-2.5 rounded-full bg-emerald-400 vnoc-led-fast shrink-0"></span>
             </div>
-            <div class="grid grid-cols-2 gap-3 text-xs bg-slate-900/90 rounded-xl p-3.5 border border-slate-800 font-mono">
-              <div>
-                <div class="text-[11px] text-slate-500">PPPoE ONLINE</div>
-                <div id="voPppoeOn" class="font-bold text-emerald-400 text-lg sm:text-xl mt-0.5">-</div>
+            <div class="grid grid-cols-2 gap-1.5 sm:gap-3 text-[11px] sm:text-xs bg-slate-900/90 rounded-lg sm:rounded-xl p-2 sm:p-3.5 border border-slate-800 font-mono">
+              <div class="min-w-0">
+                <div class="text-[9px] sm:text-[11px] text-slate-500 truncate">ONLINE</div>
+                <div id="voPppoeOn" class="font-bold text-emerald-400 text-sm sm:text-xl mt-0.5 truncate">-</div>
               </div>
-              <div>
-                <div class="text-[11px] text-slate-500">PPPoE OFFLINE</div>
-                <div id="voPppoeOff" class="font-bold text-rose-400 text-lg sm:text-xl mt-0.5">-</div>
+              <div class="min-w-0">
+                <div class="text-[9px] sm:text-[11px] text-slate-500 truncate">OFFLINE</div>
+                <div id="voPppoeOff" class="font-bold text-rose-400 text-sm sm:text-xl mt-0.5 truncate">-</div>
               </div>
-              <div class="col-span-2 pt-2.5 border-t border-slate-800/80 flex items-center justify-between gap-2">
-                <span class="text-[11px] text-slate-500">TRAFIK LIVE</span>
-                <span id="voTrafficVal" class="text-sky-300 font-semibold text-xs sm:text-sm">0 Mbps</span>
+              <div class="col-span-2 pt-1.5 sm:pt-2.5 border-t border-slate-800/80 flex items-center justify-between gap-1 min-w-0">
+                <span class="text-[9px] sm:text-[11px] text-slate-500 shrink-0">TRAFIK</span>
+                <span id="voTrafficVal" class="text-sky-300 font-semibold text-[10px] sm:text-sm truncate">0 Mbps</span>
               </div>
             </div>
           </div>
 
           <!-- Station 2: AI Analyst Workstation Desk -->
-          <div data-voffice-station="desk" class="cursor-pointer group rounded-2xl bg-slate-950/90 border border-slate-700/80 hover:border-sky-500 p-4 sm:p-5 transition shadow-xl">
-            <div class="flex items-center justify-between text-xs text-slate-400 mb-3">
-              <span class="font-bold text-indigo-400 group-hover:underline tracking-wide">💻 MEJA KOMANDO AI</span>
-              <span class="px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 text-[10px] font-mono font-semibold">TERMINAL AI</span>
+          <div data-voffice-station="desk" class="cursor-pointer group rounded-xl sm:rounded-2xl bg-slate-950/90 border border-slate-700/80 hover:border-sky-500 p-2.5 sm:p-5 transition shadow-lg">
+            <div class="flex items-center justify-between text-[10px] sm:text-xs text-slate-400 mb-2 sm:mb-3 gap-1">
+              <span class="font-bold text-indigo-400 group-hover:underline truncate">💻 MEJA AI</span>
+              <span class="px-1.5 py-0.2 rounded bg-indigo-500/20 text-indigo-300 text-[9px] sm:text-[10px] font-mono font-semibold shrink-0">AI</span>
             </div>
-            <div class="bg-slate-900/90 rounded-xl p-3.5 border border-slate-800 space-y-2 text-xs">
-              <div class="flex items-center justify-between">
-                <span class="text-slate-400">Status Otak AI:</span>
-                <span id="voAiState" class="text-emerald-400 font-semibold">Aktif Menganalisa</span>
+            <div class="bg-slate-900/90 rounded-lg sm:rounded-xl p-2 sm:p-3.5 border border-slate-800 space-y-1.5 sm:space-y-2 text-[11px] sm:text-xs">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-slate-400 text-[10px] sm:text-xs truncate">Status:</span>
+                <span id="voAiState" class="text-emerald-400 font-semibold text-[10px] sm:text-xs truncate">Aktif</span>
               </div>
-              <div class="flex items-center justify-between">
-                <span class="text-slate-400">Skor Jaringan:</span>
-                <span id="voDeskScore" class="font-mono font-bold text-sky-300 text-sm">100/100 (A)</span>
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-slate-400 text-[10px] sm:text-xs truncate">Skor:</span>
+                <span id="voDeskScore" class="font-mono font-bold text-sky-300 text-[11px] sm:text-sm truncate">100 (A)</span>
               </div>
-              <div class="pt-1.5 border-t border-slate-800/80 text-[11px] text-slate-400">☕ Kopi NOC siap · Klik untuk audit AI mendalam</div>
+              <div class="pt-1 sm:pt-1.5 border-t border-slate-800/80 text-[10px] sm:text-[11px] text-slate-400 truncate">☕ Klik: Audit AI</div>
             </div>
           </div>
 
           <!-- Station 3: MikroTik Core & POP OLT Server Rack -->
-          <div data-voffice-station="rack" class="cursor-pointer group rounded-2xl bg-slate-950/90 border border-slate-700/80 hover:border-sky-500 p-4 sm:p-5 transition shadow-xl">
-            <div class="flex items-center justify-between text-xs text-slate-400 mb-3">
-              <span class="font-bold text-emerald-400 group-hover:underline tracking-wide">🗄 RAK MIKROTIK &amp; OLT</span>
-              <div class="flex items-center gap-1.5">
-                <span class="h-2 w-2 rounded-full bg-emerald-400 vnoc-led-fast"></span>
-                <span class="h-2 w-2 rounded-full bg-sky-400 vnoc-led-slow"></span>
-                <span id="voRackAlarmLed" class="h-2 w-2 rounded-full bg-emerald-400"></span>
+          <div data-voffice-station="rack" class="cursor-pointer group rounded-xl sm:rounded-2xl bg-slate-950/90 border border-slate-700/80 hover:border-sky-500 p-2.5 sm:p-5 transition shadow-lg">
+            <div class="flex items-center justify-between text-[10px] sm:text-xs text-slate-400 mb-2 sm:mb-3 gap-1">
+              <span class="font-bold text-emerald-400 group-hover:underline truncate">🗄 RAK &amp; OLT</span>
+              <div class="flex items-center gap-1 shrink-0">
+                <span class="h-1.5 w-1.5 sm:h-2 sm:w-2 rounded-full bg-emerald-400 vnoc-led-fast"></span>
+                <span id="voRackAlarmLed" class="h-1.5 w-1.5 sm:h-2 sm:w-2 rounded-full bg-emerald-400"></span>
               </div>
             </div>
-            <div class="bg-slate-900/90 rounded-xl p-3.5 border border-slate-800 space-y-2 font-mono text-xs">
-              <div class="flex items-center justify-between">
-                <span class="text-slate-400">CPU / RAM:</span>
-                <span id="voRackCpuMem" class="text-slate-200 font-bold text-sm">- / -</span>
+            <div class="bg-slate-900/90 rounded-lg sm:rounded-xl p-2 sm:p-3.5 border border-slate-800 space-y-1.5 sm:space-y-2 font-mono text-[10px] sm:text-xs">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-slate-400 truncate">CPU/RAM:</span>
+                <span id="voRackCpuMem" class="text-slate-200 font-bold truncate">- / -</span>
               </div>
-              <div class="flex items-center justify-between">
-                <span class="text-slate-400">Suhu / POP:</span>
-                <span id="voRackTempPop" class="text-emerald-400 font-semibold">-</span>
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-slate-400 truncate">POP:</span>
+                <span id="voRackTempPop" class="text-emerald-400 font-semibold truncate">-</span>
               </div>
-              <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden mt-1">
-                <div id="voRackCpuBar" class="bg-emerald-500 h-2 transition-all" style="width:15%"></div>
+              <div class="w-full bg-slate-800 h-1.5 sm:h-2 rounded-full overflow-hidden mt-1">
+                <div id="voRackCpuBar" class="bg-emerald-500 h-full transition-all" style="width:15%"></div>
               </div>
             </div>
           </div>
 
           <!-- Station 4: AI Anomaly & Incident Whiteboard -->
-          <div data-voffice-station="board" class="cursor-pointer group rounded-2xl bg-slate-950/90 border border-slate-700/80 hover:border-sky-500 p-4 sm:p-5 transition shadow-xl">
-            <div class="flex items-center justify-between text-xs text-slate-400 mb-3">
-              <span class="font-bold text-amber-400 group-hover:underline tracking-wide">📊 PAPAN PREDIKSI AI</span>
-              <span id="voBoardBadge" class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">AMAN</span>
+          <div data-voffice-station="board" class="cursor-pointer group rounded-xl sm:rounded-2xl bg-slate-950/90 border border-slate-700/80 hover:border-sky-500 p-2.5 sm:p-5 transition shadow-lg">
+            <div class="flex items-center justify-between text-[10px] sm:text-xs text-slate-400 mb-2 sm:mb-3 gap-1">
+              <span class="font-bold text-amber-400 group-hover:underline truncate">📊 PREDIKSI AI</span>
+              <span id="voBoardBadge" class="px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 text-[9px] sm:text-[10px] font-bold shrink-0">AMAN</span>
             </div>
-            <div class="bg-slate-900/90 rounded-xl p-3.5 border border-slate-800 space-y-2 text-xs">
-              <div id="voBoardLine1" class="text-slate-200 font-medium leading-snug">• Tren CPU &amp; Trafik Stabil</div>
-              <div id="voBoardLine2" class="text-slate-400 leading-snug">• 0 Insiden Kritis Aktif</div>
-              <div class="pt-1 border-t border-slate-800/80 text-[11px] text-sky-400">Klik untuk laporan shift &amp; analisa flapping</div>
+            <div class="bg-slate-900/90 rounded-lg sm:rounded-xl p-2 sm:p-3.5 border border-slate-800 space-y-1.5 sm:space-y-2 text-[10px] sm:text-xs">
+              <div id="voBoardLine1" class="text-slate-200 font-medium truncate">• Tren CPU &amp; Trafik Stabil</div>
+              <div id="voBoardLine2" class="text-slate-400 truncate">• 0 Insiden Kritis Aktif</div>
+              <div class="pt-1 border-t border-slate-800/80 text-[10px] sm:text-[11px] text-sky-400 truncate">Klik: Laporan Shift</div>
             </div>
           </div>
         </div>
 
-        <!-- Bottom Floor: Spacious Animated Walking Corridor for Virtual NOC Employee -->
-        <div class="relative w-full h-52 sm:h-56 mt-auto border-t border-slate-800/80 bg-slate-950/50 rounded-2xl shadow-inner">
-          <!-- Floor Station Markers -->
-          <div class="absolute bottom-3 inset-x-8 sm:inset-x-14 flex justify-between text-[11px] font-mono text-slate-500 pointer-events-none">
-            <span>[POS 1: WALL MONITOR]</span>
-            <span>[POS 2: MEJA KOMANDO AI]</span>
-            <span>[POS 3: RAK MIKROTIK &amp; OLT]</span>
-            <span>[POS 4: PAPAN PREDIKSI]</span>
+        <!-- Bottom Floor: Responsive Patrol Corridor (Never overlaps speech bubble on mobile or desktop) -->
+        <div class="relative w-full border-t border-slate-800/80 bg-slate-950/55 rounded-xl sm:rounded-2xl p-3 sm:p-5 flex flex-col justify-between gap-3">
+          <!-- Speech Bubble Bar (Always centered / readable on mobile, never clipped offscreen) -->
+          <div id="voBubble" class="mx-auto w-full max-w-2xl px-3.5 py-2.5 rounded-2xl bg-slate-900/95 border border-sky-500/50 text-slate-100 text-xs sm:text-sm shadow-lg text-center leading-relaxed">
+            <span id="voBubbleText" class="block break-words">👷‍♂️ Halo! Saya sedang berpatroli memeriksa seluruh sesi PPPoE &amp; POP…</span>
+            <span class="block text-[10px] sm:text-[11px] text-sky-400 font-mono mt-1" id="voBubbleSub">Status: Patroli Aktif</span>
           </div>
 
-          <!-- Moving Character Container -->
-          <div id="voActor" class="absolute bottom-8 transition-all duration-1000 ease-in-out flex flex-col items-center" style="left: 38%; transform: translateX(-50%);">
-            <!-- Speech Bubble above character -->
-            <div id="voBubble" class="mb-3 px-4 py-2.5 rounded-2xl bg-slate-900/95 border border-sky-500/50 text-slate-100 text-xs sm:text-sm shadow-2xl max-w-[280px] sm:max-w-[420px] text-center leading-relaxed relative">
-              <span id="voBubbleText">👷‍♂️ Halo! Saya sedang berpatroli memeriksa seluruh sesi PPPoE &amp; POP…</span>
-              <span class="block text-[11px] text-sky-400 font-mono mt-1" id="voBubbleSub">Status: Patroli Aktif</span>
+          <!-- Walking Track for Virtual NOC Avatar -->
+          <div class="relative w-full h-24 sm:h-28 pt-2">
+            <!-- Floor Station Markers -->
+            <div class="absolute bottom-1 inset-x-3 sm:inset-x-12 grid grid-cols-4 text-center text-[9px] sm:text-[11px] font-mono text-slate-500 pointer-events-none">
+              <span class="truncate">[1: MONITOR]</span>
+              <span class="truncate">[2: MEJA AI]</span>
+              <span class="truncate">[3: RAK OLT]</span>
+              <span class="truncate">[4: PREDIKSI]</span>
             </div>
 
-            <!-- Character Avatar Figure -->
-            <div id="voAvatarBox" class="vnoc-char-idle relative flex flex-col items-center cursor-pointer group" title="Klik untuk menyuruh Karyawan Virtual NOC berpindah pos">
-              <div id="voAvatarRing" class="h-14 w-14 sm:h-16 sm:w-16 rounded-2xl bg-gradient-to-b from-sky-500/30 to-indigo-600/30 border-2 border-sky-400 shadow-lg shadow-sky-500/20 flex items-center justify-center text-3xl sm:text-4xl group-hover:scale-110 transition">
-                👷‍♂️
-              </div>
-              <div class="mt-1.5 px-3 py-0.5 rounded-full bg-slate-900 border border-slate-700 text-xs font-bold text-sky-300 whitespace-nowrap shadow">
-                <span id="voActorName">Budi (Virtual NOC)</span>
+            <!-- Moving Character Container (Clamped 14%..86% so avatar never overflows mobile screen edges) -->
+            <div id="voActor" class="absolute bottom-5 transition-all duration-1000 ease-in-out flex flex-col items-center" style="left: 38%; transform: translateX(-50%);">
+              <div id="voAvatarBox" class="vnoc-char-idle relative flex flex-col items-center cursor-pointer group" title="Klik untuk menyuruh Karyawan Virtual NOC berpindah pos">
+                <div id="voAvatarRing" class="h-11 w-11 sm:h-14 sm:w-14 rounded-2xl bg-gradient-to-b from-sky-500/30 to-indigo-600/30 border-2 border-sky-400 shadow-lg shadow-sky-500/20 flex items-center justify-center text-2xl sm:text-3xl group-hover:scale-110 transition">
+                  👷‍♂️
+                </div>
+                <div class="mt-1 px-2 sm:px-2.5 py-0.2 rounded-full bg-slate-900 border border-slate-700 text-[10px] sm:text-xs font-bold text-sky-300 whitespace-nowrap shadow">
+                  <span id="voActorName">Budi (Virtual NOC)</span>
+                </div>
               </div>
             </div>
           </div>
@@ -855,16 +859,16 @@ try {
     <!-- Main Split Layout: Left = Chat Assistant NOC, Right = Live Patrol & Incident Logbook -->
     <section class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
       <!-- Interactive Chat with Virtual NOC (7 cols) -->
-      <div class="lg:col-span-7 rounded-xl bg-slate-900 border border-slate-800 flex flex-col overflow-hidden h-[540px]">
+      <div class="lg:col-span-7 rounded-xl bg-slate-900 border border-slate-800 flex flex-col overflow-hidden h-[440px] sm:h-[540px]">
         <div class="p-3 sm:p-4 border-b border-slate-800 flex items-center justify-between gap-2 bg-slate-950/40">
           <div class="flex items-center gap-2.5 min-w-0">
             <span class="h-2.5 w-2.5 rounded-full bg-emerald-400 shrink-0"></span>
             <div class="min-w-0">
-              <h3 class="text-sm font-semibold truncate">Ruang Diskusi &amp; Diagnosa Virtual NOC</h3>
+              <h3 class="text-xs sm:text-sm font-semibold truncate">Ruang Diskusi &amp; Diagnosa Virtual NOC</h3>
               <p class="text-[11px] text-slate-400 truncate">Tanyakan status jaringan, analisa pelanggan putus, status POP, atau trafik</p>
             </div>
           </div>
-          <button id="vnocClearChatBtn" type="button" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-400 hover:text-slate-200 shrink-0">Bersihkan Chat</button>
+          <button id="vnocClearChatBtn" type="button" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-400 hover:text-slate-200 shrink-0">Bersihkan</button>
         </div>
 
         <!-- Quick Prompts Bar -->
@@ -882,21 +886,21 @@ try {
 
         <!-- Chat Input Form -->
         <form id="vnocChatForm" class="p-2.5 sm:p-3 border-t border-slate-800 bg-slate-950/60 flex items-center gap-2">
-          <input id="vnocChatInput" autocomplete="off" placeholder="Ketik perintah atau tanya NOC (mis: cek pelanggan0001 / siapa yang sering putus)…" class="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-xs sm:text-sm focus:outline-none focus:border-sky-500">
-          <button id="vnocChatSendBtn" type="submit" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs sm:text-sm font-medium shrink-0">Kirim</button>
+          <input id="vnocChatInput" autocomplete="off" placeholder="Ketik perintah / tanya NOC (mis: cek pelanggan0001)…" class="flex-1 min-w-0 bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm focus:outline-none focus:border-sky-500">
+          <button id="vnocChatSendBtn" type="submit" class="px-3.5 sm:px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs sm:text-sm font-medium shrink-0">Kirim</button>
         </form>
       </div>
 
       <!-- Live Patrol & Incident Logbook (5 cols) -->
-      <div class="lg:col-span-5 rounded-xl bg-slate-900 border border-slate-800 flex flex-col overflow-hidden h-[540px]">
-        <div class="p-3 sm:p-4 border-b border-slate-800 flex items-center justify-between gap-2 bg-slate-950/40">
-          <div>
-            <h3 class="text-sm font-semibold">Buku Log Patroli &amp; Analisa Insiden <span id="vnocLogCount" class="text-slate-500 font-normal"></span></h3>
-            <p class="text-[11px] text-slate-400">Catatan otomatis temuan anomali, RCA, &amp; laporan shift</p>
+      <div class="lg:col-span-5 rounded-xl bg-slate-900 border border-slate-800 flex flex-col overflow-hidden h-[420px] sm:h-[540px]">
+        <div class="p-3 sm:p-4 border-b border-slate-800 flex items-center justify-between gap-2 flex-wrap bg-slate-950/40">
+          <div class="min-w-0">
+            <h3 class="text-xs sm:text-sm font-semibold truncate">Buku Log Patroli &amp; Insiden <span id="vnocLogCount" class="text-slate-500 font-normal"></span></h3>
+            <p class="text-[11px] text-slate-400 truncate">Catatan otomatis temuan anomali, RCA, &amp; laporan shift</p>
           </div>
-          <div class="flex items-center gap-1.5">
-            <button id="vnocAckAllBtn" type="button" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] text-emerald-400">✓ Tandai Dibaca</button>
-            <button id="vnocClearLogBtn" type="button" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-400">Bersihkan</button>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="vnocAckAllBtn" type="button" class="px-2 sm:px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] text-emerald-400 whitespace-nowrap">✓ Dibaca</button>
+            <button id="vnocClearLogBtn" type="button" class="px-2 sm:px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-400 whitespace-nowrap">Bersihkan</button>
           </div>
         </div>
 
@@ -3288,22 +3292,23 @@ if ($('voAvatarBox')) {
     cycleVirtualOfficePatrol();
   };
 }
-if ($('vofficeFullscreenBtn')) {
-  $('vofficeFullscreenBtn').onclick = () => {
-    const sec = $('vofficeSection');
-    if (!sec) return;
-    if (!document.fullscreenElement) {
-      sec.requestFullscreen?.().catch(() => {});
-    } else {
-      document.exitFullscreen?.().catch(() => {});
-    }
-  };
-  document.addEventListener('fullscreenchange', () => {
-    const isFs = document.fullscreenElement === $('vofficeSection');
-    $('vofficeFullscreenBtn').textContent = isFs ? '✕ Keluar Layar Penuh' : '⛶ Layar Penuh';
-    $('vofficeStage').classList.toggle('h-[calc(100vh-64px)]', isFs);
-  });
+function toggleVofficeFullscreen() {
+  const sec = $('vofficeSection');
+  if (!sec) return;
+  if (!document.fullscreenElement) {
+    sec.requestFullscreen?.().catch(() => {});
+  } else {
+    document.exitFullscreen?.().catch(() => {});
+  }
 }
+if ($('vofficeFullscreenBtn')) $('vofficeFullscreenBtn').onclick = toggleVofficeFullscreen;
+if ($('vofficeFullscreenBtnDesktop')) $('vofficeFullscreenBtnDesktop').onclick = toggleVofficeFullscreen;
+document.addEventListener('fullscreenchange', () => {
+  const isFs = document.fullscreenElement === $('vofficeSection');
+  if ($('vofficeFullscreenBtn')) $('vofficeFullscreenBtn').textContent = isFs ? '✕ Keluar' : '⛶ Full';
+  if ($('vofficeFullscreenBtnDesktop')) $('vofficeFullscreenBtnDesktop').textContent = isFs ? '✕ Keluar Layar Penuh' : '⛶ Layar Penuh';
+  $('vofficeStage').classList.toggle('min-h-[calc(100vh-64px)]', isFs);
+});
 
 async function tick() {
   if (!currentUser) return;
