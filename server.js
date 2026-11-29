@@ -868,7 +868,7 @@ http.createServer(async (req, res) => {
       if (u.pathname === '/api/noc/call/test' && req.method === 'POST') {
         const cfg = DB.getNocSettings();
         const sm = c ? c.summary() : null;
-        const callObj = VNOC.triggerAiPhoneCall(c, {
+        const callObj = await VNOC.triggerAiPhoneCall(c, {
           reason: 'test_call',
           title: `Simulasi Panggilan Darurat AI NOC`,
           speechText: `Halo Bapak Admin. Ini adalah panggilan telepon suara uji coba dari ${cfg.name}, Karyawan Virtual NOC Anda. Saat ini router ${c ? c.r.name : 'Utama'} memiliki ${sm ? sm.pppoe.online : 0} pelanggan PPPoE online dan ${sm ? sm.pppoe.offline : 0} pelanggan offline. Sistem panggilan darurat untuk putus massal jam ${cfg.callMassDropWindow} dan pemantau ping DNS ${cfg.callDnsTargets} lebih dari 1 menit sudah aktif dan siap bertugas.`,

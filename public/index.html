@@ -842,9 +842,9 @@ try {
             <span class="block text-[10px] text-slate-500">60 detik = lebih dari 1 menit</span>
           </label>
           <label class="space-y-1">
-            <span class="text-slate-400">Username Telegram CallMeBot (Opsional)</span>
-            <input id="vnocSetCallTgUser" placeholder="mis. @username_anda" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 font-mono focus:outline-none focus:border-sky-500">
-            <span class="block text-[10px] text-slate-500">Untuk dering telepon langsung ke HP via @CallMeBot</span>
+            <span class="text-slate-400 font-semibold text-emerald-300">Username Telegram Anda (Wajib untuk Dering Telepon)</span>
+            <input id="vnocSetCallTgUser" placeholder="mis. @username_telegram_anda" class="w-full bg-slate-800 border border-emerald-500/50 rounded-lg px-2.5 py-1.5 font-mono focus:outline-none focus:border-emerald-400">
+            <span class="block text-[10px] text-amber-300">Wajib klik <a href="https://t.me/CallMeBot_txtbot" target="_blank" rel="noopener" class="underline font-bold text-sky-300">t.me/CallMeBot_txtbot</a> lalu tekan <b>START</b> 1x agar Telegram Anda bisa berdering!</span>
           </label>
         </div>
       </div>
@@ -1287,6 +1287,9 @@ try {
       </div>
       <p id="aiCallSpeechText" class="text-xs sm:text-sm text-slate-200 leading-relaxed italic"></p>
     </div>
+
+    <!-- Telegram Voice Call Status Box -->
+    <div id="aiCallTgStatusBox" class="p-3 rounded-xl bg-slate-950/90 border border-slate-800 text-left text-xs space-y-1"></div>
 
     <div class="flex items-center justify-center gap-4 pt-2">
       <button id="aiCallAnswerBtn" type="button" class="flex-1 py-3 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm shadow-lg shadow-emerald-600/30 inline-flex items-center justify-center gap-2 transition">
@@ -2844,6 +2847,39 @@ function showIncomingAiCall(callObj) {
   $('aiCallStateLabel').textContent = '🔔 Telepon Masuk Berdering…';
   $('aiCallStateLabel').className = 'font-semibold text-amber-300 animate-pulse';
   $('aiCallAnswerBtn').innerHTML = '<span>📞 Angkat &amp; Dengarkan AI</span>';
+
+  const tgBox = $('aiCallTgStatusBox');
+  if (tgBox) {
+    const tgr = callObj.tgCallResult;
+    if (!tgr || tgr.skipped) {
+      tgBox.className = 'p-3 rounded-xl bg-amber-950/40 border border-amber-500/40 text-left text-xs space-y-1 text-amber-200';
+      tgBox.innerHTML = `<div class="font-bold text-amber-300">⚠️ Kenapa Telegram HP Belum Berdering?</div>
+        <div>Kolom <b>Username Telegram</b> di Konfigurasi AI masih kosong. Bot biasa hanya bisa mengirim <i>chat teks</i>.</div>
+        <div>👉 <button type="button" id="aiCallQuickSetupBtn" class="underline font-bold text-sky-300">Klik di sini untuk isi @username Telegram Anda</button> &amp; klik <b>START</b> di <a href="https://t.me/CallMeBot_txtbot" target="_blank" rel="noopener" class="underline font-bold text-emerald-300">@CallMeBot_txtbot</a>.</div>`;
+    } else if (tgr.notAuthorized) {
+      tgBox.className = 'p-3 rounded-xl bg-rose-950/50 border border-rose-500/50 text-left text-xs space-y-1 text-rose-200';
+      tgBox.innerHTML = `<div class="font-bold text-rose-300">🚨 Panggilan Suara ke ${esc(tgr.user)} Ditolak Telegram!</div>
+        <div>Akun <b>${esc(tgr.user)}</b> belum mengizinkan robot penelpon.</div>
+        <div>👉 Buka <a href="https://t.me/CallMeBot_txtbot" target="_blank" rel="noopener" class="underline font-bold text-emerald-300">t.me/CallMeBot_txtbot</a> di Telegram Anda lalu tekan <b>START</b> (cukup sekali saja).</div>`;
+    } else if (tgr.ok) {
+      tgBox.className = 'p-3 rounded-xl bg-emerald-950/40 border border-emerald-500/40 text-left text-xs space-y-1 text-emerald-200';
+      tgBox.innerHTML = `<div class="font-bold text-emerald-300">📲 Sedang Menelpon Telegram ${esc(tgr.user)}!</div>
+        <div>Panggilan suara sedang berdering di aplikasi Telegram HP Anda melalui <b>@CallMeBot_txtbot</b>.</div>`;
+    } else {
+      tgBox.className = 'p-3 rounded-xl bg-slate-950/90 border border-slate-800 text-left text-xs text-slate-300';
+      tgBox.textContent = `Status Telepon Telegram (${tgr.user || ''}): ${tgr.message || 'Sedang memproses'}`;
+    }
+    const qBtn = $('aiCallQuickSetupBtn');
+    if (qBtn) {
+      qBtn.onclick = () => {
+        stopAiCallAudio();
+        $('aiCallOverlay').classList.add('hidden');
+        $('vnocSettingsForm').classList.remove('hidden');
+        $('vnocSetCallTgUser')?.focus();
+      };
+    }
+  }
+
   $('aiCallOverlay').classList.remove('hidden');
 
   if (aiRingTimer) clearInterval(aiRingTimer);

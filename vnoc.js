@@ -74,31 +74,91 @@ function createVirtualNoc({ DB, collectors, queueTelegram, sendTelegramMessage, 
     return curMin >= startMin || curMin <= endMin;
   }
 
-  // Trigger Optional Telegram Voice Phone Call via CallMeBot API (free service: api.callmebot.com)
-  function triggerTelegramVoiceCall(tgUser, speechText) {
-    const user = String(tgUser || '').trim();
-    if (!user) return Promise.resolve({ ok: false, skipped: true });
+  // Auto-resolve Telegram @username from configured Bot Token & Chat ID if callTgUser is empty
+  function resolveTelegramUsernameFromChat(rid) {
     return new Promise((resolve) => {
-      const cleanSpeech = String(speechText || '').replace(/[*_`~]/g, '').slice(0, 450);
-      const path = `/start.php?user=${encodeURIComponent(user)}&text=${encodeURIComponent(cleanSpeech)}&lang=id-ID-Standard-A&rpt=2`;
-      const req = http.request({ host: 'api.callmebot.com', port: 80, path, method: 'GET', timeout: 12000 }, (res) => {
+      const tg = DB.getTelegramSettings();
+      const rRow = rid ? DB.getRouter(rid) : null;
+      const token = String((rid && tg.routerTokens?.[rid]) || rRow?.tg_bot_token || tg.botToken || '').trim();
+      const chatStr = String((rid && tg.routerChats?.[rid]) || rRow?.tg_chat_id || tg.chatId || '').trim();
+      const firstChat = chatStr.split(/[,;\s]+/).map((s) => s.trim()).find((s) => s && !s.startsWith('-'));
+      if (!token || !firstChat) return resolve('');
+      const req = https.request({
+        host: 'api.telegram.org',
+        port: 443,
+        path: `/bot${token}/getChat?chat_id=${encodeURIComponent(firstChat)}`,
+        method: 'GET',
+        timeout: 6000,
+      }, (res) => {
         const chunks = [];
         res.on('data', (c) => chunks.push(c));
-        res.on('end', () => resolve({ ok: res.statusCode < 400, body: Buffer.concat(chunks).toString().slice(0, 200) }));
+        res.on('end', () => {
+          try {
+            const j = JSON.parse(Buffer.concat(chunks).toString());
+            if (j.ok && j.result?.username) {
+              const uname = '@' + j.result.username;
+              DB.setNocSettings({ callTgUser: uname });
+              return resolve(uname);
+            }
+          } catch {}
+          resolve('');
+        });
       });
-      req.on('timeout', () => { req.destroy(); resolve({ ok: false, error: 'timeout' }); });
-      req.on('error', (e) => resolve({ ok: false, error: e.message }));
+      req.on('timeout', () => { req.destroy(); resolve(''); });
+      req.on('error', () => resolve(''));
       req.end();
     });
   }
 
-  // Initiate an AI Emergency Phone Call (Web Dashboard Ringing + Speech Synthesis + Optional Telegram Voice Call)
-  function triggerAiPhoneCall(c, { reason, title, speechText, detail }) {
+  // Trigger Telegram Voice Phone Call via CallMeBot API (free service: api.callmebot.com)
+  function triggerTelegramVoiceCall(tgUser, speechText) {
+    let user = String(tgUser || '').trim();
+    if (!user) return Promise.resolve({ ok: false, skipped: true, reason: 'Username Telegram tujuan telepon belum diisi' });
+    if (!user.startsWith('@') && !user.startsWith('+')) user = '@' + user;
+    return new Promise((resolve) => {
+      const cleanSpeech = String(speechText || '').replace(/[*_`~]/g, '').slice(0, 420);
+      const path = `/start.php?user=${encodeURIComponent(user)}&text=${encodeURIComponent(cleanSpeech)}&lang=id-ID-Standard-A&rpt=2`;
+      const req = http.request({ host: 'api.callmebot.com', port: 80, path, method: 'GET', timeout: 14000 }, (res) => {
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => {
+          const rawHtml = Buffer.concat(chunks).toString();
+          const cleanBody = rawHtml.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+          const notAuthorized = /not authorized|authorize|\/start|@CallMeBot_txtbot|error/i.test(cleanBody) && !/calling|queued|ringing|success/i.test(cleanBody);
+          const busy = /line is busy|try again/i.test(cleanBody);
+          resolve({
+            ok: res.statusCode < 400 && !notAuthorized && !busy,
+            user,
+            notAuthorized,
+            busy,
+            message: cleanBody.slice(0, 260),
+          });
+        });
+      });
+      req.on('timeout', () => { req.destroy(); resolve({ ok: false, user, message: 'Timeout menghubungi server telepon CallMeBot' }); });
+      req.on('error', (e) => resolve({ ok: false, user, message: e.message }));
+      req.end();
+    });
+  }
+
+  // Initiate an AI Emergency Phone Call (Web Dashboard Ringing + Speech Synthesis + Telegram Voice Call)
+  async function triggerAiPhoneCall(c, { reason, title, speechText, detail }) {
     const cfg = DB.getNocSettings();
     if (!cfg.callEnabled) return null;
     const rid = c ? c.id : 0;
     const st = getState(rid);
     const rName = c ? `${c.r.name}${c.identity ? ` (${c.identity})` : ''}` : 'Router Utama';
+
+    let targetTgUser = String(cfg.callTgUser || '').trim();
+    if (!targetTgUser) {
+      targetTgUser = await resolveTelegramUsernameFromChat(rid);
+    }
+
+    let tgCallResult = { ok: false, skipped: true };
+    if (targetTgUser) {
+      tgCallResult = await triggerTelegramVoiceCall(targetTgUser, speechText);
+    }
+
     const callObj = {
       id: Date.now(),
       ts: Date.now(),
@@ -110,28 +170,48 @@ function createVirtualNoc({ DB, collectors, queueTelegram, sendTelegramMessage, 
       title,
       speechText,
       detail,
+      tgCallResult,
     };
     st.activeCall = callObj;
+
+    let tgStatusNote = '';
+    if (!targetTgUser) {
+      tgStatusNote = `\n\n⚠️ INFO DERING TELEPON TELEGRAM: Anda belum mengisi "@username" Telegram Anda di menu Konfigurasi AI (dan belum klik /start ke @CallMeBot_txtbot), sehingga Telegram hanya menerima pesan teks biasa tanpa dering telepon.`;
+    } else if (tgCallResult.notAuthorized) {
+      tgStatusNote = `\n\n⚠️ DERING TELEPON DITOLAK TELEGRAM: Akun ${targetTgUser} belum mengizinkan bot penelpon! Buka aplikasi Telegram Anda sekarang, klik 👉 https://t.me/CallMeBot_txtbot lalu tekan START (cukup 1x saja selamanya) agar Telegram Anda bisa berdering ditelepon AI.`;
+    } else if (tgCallResult.ok) {
+      tgStatusNote = `\n\n✅ Panggilan Telepon Suara Telegram sedang menghubungi ${targetTgUser} via @CallMeBot_txtbot!`;
+    } else if (tgCallResult.message) {
+      tgStatusNote = `\n\nℹ️ Status Telepon Telegram (${targetTgUser}): ${tgCallResult.message}`;
+    }
 
     DB.addNocLog({
       router_id: rid,
       level: 'critical',
       category: 'phone-call',
       title: `📞 PANGGILAN TELEPON AI: ${title}`,
-      detail: `${detail}\n\nPesan Suara AI: "${speechText}"`,
-      action: `Angkat panggilan telepon AI di layar Dashboard untuk mendengarkan laporan suara langsung.`,
+      detail: `${detail}\n\nPesan Suara AI: "${speechText}"${tgStatusNote}`,
+      action: !targetTgUser || tgCallResult.notAuthorized
+        ? `Buka https://t.me/CallMeBot_txtbot di Telegram lalu klik START, dan isi @username Telegram Anda di Konfigurasi AI.`
+        : `Angkat panggilan telepon masuk dari @CallMeBot_txtbot di Telegram atau di layar Dashboard.`,
     });
 
-    if (cfg.callTgUser) {
-      triggerTelegramVoiceCall(cfg.callTgUser, speechText).catch(() => {});
-    }
     if (DB.getTelegramSettings().enabled) {
+      let extraGuide = '';
+      if (!targetTgUser) {
+        extraGuide = `\n\n⚠️ <b>KENAPA TELEGRAM TIDAK BERDERING?</b>\nBot Telegram biasa hanya bisa mengirim <i>chat teks</i>. Agar HP Anda <b>berdering ditelepon suara oleh AI</b>:\n1️⃣ Klik 👉 <a href="https://t.me/CallMeBot_txtbot">@CallMeBot_txtbot</a> di Telegram lalu tekan <b>START</b>.\n2️⃣ Isi <code>@username</code> Telegram Anda pada kolom <b>Username Telegram CallMeBot</b> di menu <b>⚙️ Konfigurasi AI</b>.`;
+      } else if (tgCallResult.notAuthorized) {
+        extraGuide = `\n\n⚠️ <b>PANGGILAN SUARA KE ${escTg(targetTgUser)} BELUM DIIZINKAN!</b>\nAgar HP Anda berdering ditelepon, buka 👉 <a href="https://t.me/CallMeBot_txtbot">@CallMeBot_txtbot</a> di Telegram Anda lalu tekan <b>START</b> (cukup sekali saja).`;
+      } else if (tgCallResult.ok) {
+        extraGuide = `\n\n📲 <i>Sedang menelpon suara ke akun Telegram <b>${escTg(targetTgUser)}</b> via @CallMeBot_txtbot…</i>`;
+      }
+
       queueTelegram(
         `📞 <b>PANGGILAN DARURAT AI NOC (${escTg(cfg.name)})</b>\n`
         + `🚨 <b>${escTg(title)}</b>\n`
         + `🖥 Router: <b>${escTg(rName)}</b>\n\n`
         + `🗣 <b>Pesan Suara AI:</b>\n<i>"${escTg(speechText)}"</i>\n\n`
-        + `📋 Detail: ${escTg(detail)}\n`
+        + `📋 Detail: ${escTg(detail)}${extraGuide}\n`
         + `🕒 Waktu: ${fmtTime()}`,
         rid
       );
