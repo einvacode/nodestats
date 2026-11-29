@@ -456,6 +456,212 @@ try {
       </div>
     </section>
   </div>
+
+  <!-- VIRTUAL NOC EMPLOYEE TAB -->
+  <div data-tab="vnoc" class="space-y-4 sm:space-y-6 hidden min-w-0">
+    <!-- Virtual NOC Employee ID Card & Health Score Banner -->
+    <section class="rounded-xl bg-slate-900 border border-slate-800 p-4 sm:p-5">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="flex items-start sm:items-center gap-3.5 min-w-0">
+          <div class="relative shrink-0">
+            <div class="h-14 w-14 sm:h-16 sm:w-16 rounded-2xl bg-sky-500/20 border border-sky-500/40 text-sky-400 grid place-items-center text-2xl sm:text-3xl shadow-inner">
+              👷‍♂️
+            </div>
+            <span id="vnocOnlineDot" class="absolute -bottom-0.5 -right-0.5 h-4 w-4 rounded-full bg-emerald-400 ring-2 ring-slate-900 animate-pulse" title="Sedang Bertugas"></span>
+          </div>
+          <div class="min-w-0 space-y-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <h2 id="vnocName" class="text-base sm:text-lg font-bold truncate">Budi (Virtual NOC)</h2>
+              <span id="vnocEngineBadge" class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-sky-500/20 text-sky-300 border border-sky-500/30">Smart Hybrid NOC</span>
+              <span id="vnocDutyBadge" class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-500/20 text-emerald-300">● ON DUTY 24/7</span>
+            </div>
+            <p id="vnocRoleTitle" class="text-xs text-slate-400">Senior NOC Engineer &amp; AI Analyst</p>
+            <div class="flex items-center gap-2 text-xs text-slate-300 flex-wrap pt-0.5">
+              <span id="vnocStatusText" class="font-medium text-emerald-400">✅ Jaringan Stabil &amp; Terkendali</span>
+              <span class="text-slate-600">·</span>
+              <span id="vnocTaskText" class="text-slate-400">Menunggu patroli…</span>
+              <span class="text-slate-600">·</span>
+              <span id="vnocLastPatrol" class="text-slate-500 tabular-nums"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between sm:justify-end gap-3 pt-3 lg:pt-0 border-t border-slate-800 lg:border-t-0 shrink-0 flex-wrap">
+          <div class="flex items-center gap-3 px-3.5 py-2 rounded-xl bg-slate-950/70 border border-slate-800">
+            <div>
+              <div class="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Skor Kesehatan</div>
+              <div class="flex items-baseline gap-1.5">
+                <span id="vnocScoreVal" class="text-xl sm:text-2xl font-bold tabular-nums text-emerald-400">100</span>
+                <span class="text-xs text-slate-500">/ 100</span>
+              </div>
+            </div>
+            <div id="vnocGradeBox" class="h-10 w-10 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 grid place-items-center text-lg font-extrabold">A</div>
+          </div>
+
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button id="vnocPatrolBtn" type="button" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium inline-flex items-center gap-1.5">
+              <span>🔍 Patroli Sekarang</span>
+            </button>
+            <button id="vnocReportBtn" type="button" class="px-3 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-medium inline-flex items-center gap-1.5">
+              <span>📋 Buat Laporan Shift</span>
+            </button>
+            <button id="vnocConfigToggleBtn" type="button" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium" title="Pengaturan Karyawan Virtual NOC">
+              ⚙️ Konfigurasi
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Active Findings / Root Cause Analysis Alert Box -->
+      <div id="vnocActiveIssuesBox" class="hidden mt-4 pt-3.5 border-t border-slate-800 space-y-2">
+        <div class="text-xs font-semibold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+          <span>🔎 Temuan Aktif &amp; Rekomendasi Tindakan NOC</span>
+          <span id="vnocIssuesCount" class="px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 text-[11px]"></span>
+        </div>
+        <div id="vnocActiveIssuesList" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
+      </div>
+    </section>
+
+    <!-- Collapsible Virtual NOC Configuration Panel -->
+    <form id="vnocSettingsForm" class="hidden rounded-xl bg-slate-900 border border-sky-500/40 p-4 sm:p-5 space-y-4">
+      <div class="flex items-center justify-between gap-2 border-b border-slate-800 pb-3">
+        <div>
+          <h3 class="text-sm sm:text-base font-semibold text-sky-400">⚙️ Pengaturan Karyawan Virtual NOC &amp; Kecerdasan Hybrid</h3>
+          <p class="text-xs text-slate-400">Sesuaikan identitas petugas NOC, ambang batas alarm, jadwal laporan shift, dan integrasi AI (opsional).</p>
+        </div>
+        <button type="button" id="vnocConfigCloseBtn" class="text-xs text-slate-400 hover:text-slate-200 px-2 py-1">✕ Tutup</button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
+        <label class="space-y-1">
+          <span class="text-xs text-slate-400">Nama Karyawan Virtual NOC</span>
+          <input id="vnocSetName" required placeholder="mis. Budi (Virtual NOC)" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 focus:outline-none focus:border-sky-500">
+        </label>
+        <label class="space-y-1">
+          <span class="text-xs text-slate-400">Jabatan / Spesialisasi</span>
+          <input id="vnocSetRole" placeholder="mis. Senior NOC Engineer & AI Analyst" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 focus:outline-none focus:border-sky-500">
+        </label>
+        <label class="space-y-1">
+          <span class="text-xs text-slate-400">Batas Peringatan CPU (%)</span>
+          <input id="vnocSetCpu" type="number" min="30" max="99" value="80" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 focus:outline-none focus:border-sky-500">
+        </label>
+        <label class="space-y-1">
+          <span class="text-xs text-slate-400">Batas Peringatan Suhu (°C)</span>
+          <input id="vnocSetTemp" type="number" min="40" max="100" value="70" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 focus:outline-none focus:border-sky-500">
+        </label>
+        <label class="space-y-1">
+          <span class="text-xs text-slate-400">Deteksi Putus Massal (Min. User)</span>
+          <input id="vnocSetMassDrop" type="number" min="2" max="1000" value="5" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 focus:outline-none focus:border-sky-500">
+        </label>
+        <label class="space-y-1">
+          <span class="text-xs text-slate-400">Deteksi User Flapping (Putus / 3 Jam)</span>
+          <input id="vnocSetFlap" type="number" min="2" max="100" value="4" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 focus:outline-none focus:border-sky-500">
+        </label>
+        <label class="space-y-1">
+          <span class="text-xs text-slate-400">Jam Laporan Shift Otomatis (WIB)</span>
+          <input id="vnocSetShiftHours" placeholder="08:00,20:00" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 font-mono text-xs focus:outline-none focus:border-sky-500">
+        </label>
+        <label class="space-y-1">
+          <span class="text-xs text-slate-400">Mode Otak / Kecerdasan NOC</span>
+          <select id="vnocSetAiProvider" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-sky-500">
+            <option value="builtin">Built-in Smart NOC Engine (Gratis &amp; Instan)</option>
+            <option value="gemini">Hybrid + Google Gemini AI</option>
+            <option value="openai">Hybrid + OpenAI (ChatGPT)</option>
+            <option value="groq">Hybrid + Groq Cloud (Llama 3)</option>
+            <option value="deepseek">Hybrid + DeepSeek AI</option>
+          </select>
+        </label>
+      </div>
+
+      <div id="vnocAiKeyBox" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl bg-slate-950/60 border border-slate-800 text-sm">
+        <label class="space-y-1">
+          <span class="text-xs text-slate-400">API Key AI (Opsional — Otomatis Fallback ke Built-in jika kosong/limit)</span>
+          <input id="vnocSetAiKey" type="password" autocomplete="off" placeholder="Masukkan API Key Gemini / OpenAI / Groq / DeepSeek" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 font-mono text-xs focus:outline-none focus:border-sky-500">
+        </label>
+        <label class="space-y-1">
+          <span class="text-xs text-slate-400">Nama Model AI (Kosongkan untuk default terbaik)</span>
+          <input id="vnocSetAiModel" placeholder="mis. gemini-2.5-flash / gpt-4o-mini / llama-3.3-70b-versatile" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 font-mono text-xs focus:outline-none focus:border-sky-500">
+        </label>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs pt-1">
+        <label class="flex items-center gap-2 cursor-pointer p-2.5 rounded-lg bg-slate-950/50 border border-slate-800">
+          <input id="vnocSetEnabled" type="checkbox" checked class="h-4 w-4 rounded accent-sky-500">
+          <span>Aktifkan Patroli Virtual NOC 24/7</span>
+        </label>
+        <label class="flex items-center gap-2 cursor-pointer p-2.5 rounded-lg bg-slate-950/50 border border-slate-800">
+          <input id="vnocSetShiftReport" type="checkbox" checked class="h-4 w-4 rounded accent-sky-500">
+          <span>Kirim Laporan Shift Otomatis ke Telegram</span>
+        </label>
+        <label class="flex items-center gap-2 cursor-pointer p-2.5 rounded-lg bg-slate-950/50 border border-slate-800">
+          <input id="vnocSetTgIncident" type="checkbox" checked class="h-4 w-4 rounded accent-sky-500">
+          <span>Kirim Analisa RCA Insiden ke Telegram</span>
+        </label>
+        <label class="flex items-center gap-2 cursor-pointer p-2.5 rounded-lg bg-slate-950/50 border border-slate-800">
+          <input id="vnocSetTgInteractive" type="checkbox" checked class="h-4 w-4 rounded accent-sky-500">
+          <span>Aktifkan Tanya-Jawab Bot di Telegram</span>
+        </label>
+      </div>
+
+      <div class="flex items-center gap-3 flex-wrap pt-1">
+        <button type="submit" class="px-4 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-medium">Simpan Konfigurasi NOC</button>
+        <button type="button" id="vnocSendTgReportBtn" class="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs">📤 Kirim Laporan Shift ke Telegram Sekarang</button>
+        <span id="vnocSetMsg" class="text-xs"></span>
+      </div>
+    </form>
+
+    <!-- Main Split Layout: Left = Chat Assistant NOC, Right = Live Patrol & Incident Logbook -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <!-- Interactive Chat with Virtual NOC (7 cols) -->
+      <div class="lg:col-span-7 rounded-xl bg-slate-900 border border-slate-800 flex flex-col overflow-hidden h-[540px]">
+        <div class="p-3 sm:p-4 border-b border-slate-800 flex items-center justify-between gap-2 bg-slate-950/40">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="h-2.5 w-2.5 rounded-full bg-emerald-400 shrink-0"></span>
+            <div class="min-w-0">
+              <h3 class="text-sm font-semibold truncate">Ruang Diskusi &amp; Diagnosa Virtual NOC</h3>
+              <p class="text-[11px] text-slate-400 truncate">Tanyakan status jaringan, analisa pelanggan putus, status POP, atau trafik</p>
+            </div>
+          </div>
+          <button id="vnocClearChatBtn" type="button" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-400 hover:text-slate-200 shrink-0">Bersihkan Chat</button>
+        </div>
+
+        <!-- Quick Prompts Bar -->
+        <div id="vnocQuickPrompts" class="px-3 py-2 border-b border-slate-800/80 bg-slate-950/20 flex items-center gap-1.5 overflow-x-auto no-scrollbar text-xs shrink-0">
+          <button type="button" data-noc-ask="Bagaimana kondisi kesehatan jaringan sekarang?" class="px-2.5 py-1 rounded-full bg-slate-800 hover:bg-sky-600/30 hover:text-sky-300 border border-slate-700 whitespace-nowrap transition">📊 Status Jaringan</button>
+          <button type="button" data-noc-ask="Siapa pelanggan yang paling sering putus hari ini?" class="px-2.5 py-1 rounded-full bg-slate-800 hover:bg-sky-600/30 hover:text-sky-300 border border-slate-700 whitespace-nowrap transition">🔄 Top Sering Putus</button>
+          <button type="button" data-noc-ask="Tampilkan daftar pelanggan PPPoE yang sedang offline" class="px-2.5 py-1 rounded-full bg-slate-800 hover:bg-sky-600/30 hover:text-sky-300 border border-slate-700 whitespace-nowrap transition">🔻 Daftar Offline</button>
+          <button type="button" data-noc-ask="Bagaimana status ping seluruh POP saat ini?" class="px-2.5 py-1 rounded-full bg-slate-800 hover:bg-sky-600/30 hover:text-sky-300 border border-slate-700 whitespace-nowrap transition">🏢 Cek Semua POP</button>
+          <button type="button" data-noc-ask="Analisa trafik bandwidth dan interface paling sibuk" class="px-2.5 py-1 rounded-full bg-slate-800 hover:bg-sky-600/30 hover:text-sky-300 border border-slate-700 whitespace-nowrap transition">📈 Analisa Trafik</button>
+          <button type="button" data-noc-ask="Buatkan laporan shift NOC lengkap hari ini" class="px-2.5 py-1 rounded-full bg-slate-800 hover:bg-sky-600/30 hover:text-sky-300 border border-slate-700 whitespace-nowrap transition">📋 Laporan Shift</button>
+        </div>
+
+        <!-- Chat Messages Feed -->
+        <div id="vnocChatFeed" class="flex-1 overflow-y-auto p-3 sm:p-4 space-y-3 text-xs sm:text-sm"></div>
+
+        <!-- Chat Input Form -->
+        <form id="vnocChatForm" class="p-2.5 sm:p-3 border-t border-slate-800 bg-slate-950/60 flex items-center gap-2">
+          <input id="vnocChatInput" autocomplete="off" placeholder="Ketik perintah atau tanya NOC (mis: cek pelanggan0001 / siapa yang sering putus)…" class="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2 text-xs sm:text-sm focus:outline-none focus:border-sky-500">
+          <button id="vnocChatSendBtn" type="submit" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs sm:text-sm font-medium shrink-0">Kirim</button>
+        </form>
+      </div>
+
+      <!-- Live Patrol & Incident Logbook (5 cols) -->
+      <div class="lg:col-span-5 rounded-xl bg-slate-900 border border-slate-800 flex flex-col overflow-hidden h-[540px]">
+        <div class="p-3 sm:p-4 border-b border-slate-800 flex items-center justify-between gap-2 bg-slate-950/40">
+          <div>
+            <h3 class="text-sm font-semibold">Buku Log Patroli &amp; Analisa Insiden <span id="vnocLogCount" class="text-slate-500 font-normal"></span></h3>
+            <p class="text-[11px] text-slate-400">Catatan otomatis temuan anomali, RCA, &amp; laporan shift</p>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="vnocAckAllBtn" type="button" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] text-emerald-400">✓ Tandai Dibaca</button>
+            <button id="vnocClearLogBtn" type="button" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-400">Bersihkan</button>
+          </div>
+        </div>
+
+        <div id="vnocLogFeed" class="flex-1 overflow-y-auto p-3 space-y-2.5 text-xs"></div>
+      </div>
+    </section>
+  </div>
   <div data-tab="pengaturan" class="space-y-4 sm:space-y-6 hidden min-w-0">
   <!-- company & logo settings -->
   <section class="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -999,6 +1205,7 @@ async function loadSummary() {
   const sel = $('ifSelect'), names = s.ifaces.map((i) => i.name);
   if (sel.options.length !== names.length) { const cur = sel.value; sel.innerHTML = names.map((n) => `<option>${esc(n)}</option>`).join(''); const want = cur || ST.iface; if (names.includes(want)) sel.value = want; }
   if (Array.isArray(s.pops)) updatePopState(s.pops);
+  if (s.noc) updateNocBadgeState(s.noc);
 }
 
 let page = ST.page || 1, timer;
@@ -1083,29 +1290,66 @@ $('evSpan').onchange = () => { evPage = 1; $('evScroll').scrollTop = 0; loadEven
 $('evSort').onchange = () => { evPage = 1; $('evScroll').scrollTop = 0; drawEvHead(); loadEvents(); };
 $('evSearch').oninput = () => { clearTimeout(evTimer); evTimer = setTimeout(() => { evPage = 1; $('evScroll').scrollTop = 0; loadEvents(); }, 300); };
 
-const MAIN_TABS = [['network', 'Network'], ['pengaturan', 'Pengaturan']];
-const NET_TABS = [['grafik', 'Grafik'], ['iface', 'Interface & VLAN'], ['pppoe', 'Pelanggan PPPoE'], ['riwayat', 'Riwayat'], ['pop', 'Monitor POP']];
-let mainTab = ST.mainTab === 'pengaturan' || ST.tab === 'pengaturan' ? 'pengaturan' : 'network';
+const MAIN_TABS = [['network', 'Network'], ['vnoc', '👷‍♂️ Virtual NOC'], ['pengaturan', 'Pengaturan']];
+const NET_TABS = [['grafik', 'Grafik'], ['iface', 'Interface & VLAN'], ['pppoe', 'Pelanggan PPPoE'], ['riwayat', 'Riwayat'], ['pop', 'Monitor POP'], ['vnoc', '👷‍♂️ Virtual NOC']];
+let mainTab = ['network', 'vnoc', 'pengaturan'].includes(ST.mainTab) ? ST.mainTab : (ST.tab === 'pengaturan' ? 'pengaturan' : ST.tab === 'vnoc' ? 'vnoc' : 'network');
 let netTab = NET_TABS.some(([k]) => k === (ST.netTab || ST.tab)) ? (ST.netTab || ST.tab) : 'grafik';
-let tab = mainTab === 'pengaturan' ? 'pengaturan' : netTab;
+let tab = mainTab === 'pengaturan' ? 'pengaturan' : mainTab === 'vnoc' ? 'vnoc' : netTab;
 let pops = [], popEvents = [], popDownCount = 0;
+let vnocAlertCount = 0, vnocGrade = 'A';
+function getVnocBadgeHtml() {
+  if (vnocAlertCount > 0) {
+    return ` <span class="ml-1 px-1.5 py-0.5 rounded-full bg-amber-500 text-slate-950 text-[10px] font-bold">${vnocAlertCount}</span>`;
+  }
+  return ` <span class="ml-1 px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">${esc(vnocGrade)}</span>`;
+}
 function showTab() {
-  tab = mainTab === 'pengaturan' ? 'pengaturan' : netTab;
-  $('tabs').innerHTML = MAIN_TABS.map(([k, l]) => `<button data-m="${k}" class="px-4 py-2 whitespace-nowrap border-b-2 font-medium ${mainTab === k ? 'border-sky-500 text-sky-400' : 'border-transparent text-slate-400 hover:text-slate-200'}">${esc(l)}</button>`).join('');
-  $('netTabs').innerHTML = NET_TABS.map(([k, l]) => {
-    const badge = k === 'pop' && popDownCount > 0 ? ` <span class="ml-1 px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-bold animate-pulse">${popDownCount} DOWN</span>` : '';
-    return `<button data-n="${k}" class="px-3.5 py-1.5 rounded-lg whitespace-nowrap font-medium transition ${netTab === k ? 'bg-sky-600 text-white' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'}">${esc(l)}${badge}</button>`;
+  tab = mainTab === 'pengaturan' ? 'pengaturan' : mainTab === 'vnoc' ? 'vnoc' : netTab;
+  $('tabs').innerHTML = MAIN_TABS.map(([k, l]) => {
+    const b = k === 'vnoc' ? getVnocBadgeHtml() : '';
+    const isAct = mainTab === k || (k === 'vnoc' && tab === 'vnoc');
+    return `<button data-m="${k}" class="px-3.5 sm:px-4 py-2 whitespace-nowrap border-b-2 font-medium ${isAct ? 'border-sky-500 text-sky-400' : 'border-transparent text-slate-400 hover:text-slate-200'}">${esc(l)}${b}</button>`;
   }).join('');
-  const isNet = mainTab === 'network';
+  $('netTabs').innerHTML = NET_TABS.map(([k, l]) => {
+    let badge = '';
+    if (k === 'pop' && popDownCount > 0) {
+      badge = ` <span class="ml-1 px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-bold animate-pulse">${popDownCount} DOWN</span>`;
+    } else if (k === 'vnoc') {
+      badge = getVnocBadgeHtml();
+    }
+    return `<button data-n="${k}" class="px-3.5 py-1.5 rounded-lg whitespace-nowrap font-medium transition ${tab === k ? 'bg-sky-600 text-white' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'}">${esc(l)}${badge}</button>`;
+  }).join('');
+  const isNet = mainTab === 'network' || mainTab === 'vnoc';
   $('kpiSection').classList.toggle('hidden', !isNet);
   $('netTabs').classList.toggle('hidden', !isNet);
   $('netTabs').classList.toggle('flex', isNet);
   document.querySelectorAll('[data-tab]').forEach((el) => el.classList.toggle('hidden', el.dataset.tab !== tab));
   if (tab === 'grafik') [cTraffic, cOnline, cCpu, cIf].forEach((c) => c.resize());
   if (tab === 'pop') renderPops();
+  if (tab === 'vnoc') loadVnocOverview();
 }
-$('tabs').onclick = (e) => { const b = e.target.closest('[data-m]'); if (!b) return; mainTab = b.dataset.m; save({ mainTab, tab: mainTab === 'pengaturan' ? 'pengaturan' : netTab }); showTab(); window.scrollTo(0, 0); n = 0; tick(); };
-$('netTabs').onclick = (e) => { const b = e.target.closest('[data-n]'); if (!b) return; netTab = b.dataset.n; save({ netTab, tab: netTab }); showTab(); n = 0; tick(); };
+$('tabs').onclick = (e) => {
+  const b = e.target.closest('[data-m]');
+  if (!b) return;
+  mainTab = b.dataset.m;
+  if (mainTab === 'vnoc') netTab = 'vnoc';
+  else if (mainTab === 'network' && netTab === 'vnoc') netTab = 'grafik';
+  save({ mainTab, netTab, tab: mainTab === 'pengaturan' ? 'pengaturan' : netTab });
+  showTab();
+  window.scrollTo(0, 0);
+  n = 0;
+  tick();
+};
+$('netTabs').onclick = (e) => {
+  const b = e.target.closest('[data-n]');
+  if (!b) return;
+  netTab = b.dataset.n;
+  mainTab = netTab === 'vnoc' ? 'vnoc' : 'network';
+  save({ mainTab, netTab, tab: netTab });
+  showTab();
+  n = 0;
+  tick();
+};
 
 // ---- POP Monitoring & Audible Alarm ----
 let popSoundOn = ST.popSoundOn !== false;
@@ -2134,6 +2378,292 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeUpd()
 setInterval(() => { if (currentUser) loadUpd(); }, 10 * 60 * 1000);
 
 let n = 0;
+// ---- Virtual NOC Frontend Logic ----
+let vnocData = null;
+let vnocSettingsFilled = false;
+let vnocLastChatCount = -1;
+
+function formatNocMarkdown(txt) {
+  return esc(txt || '')
+    .replace(/\*\*([^*]+)\*\*/g, '<b class="text-slate-100 font-semibold">$1</b>')
+    .replace(/`([^`]+)`/g, '<code class="px-1.5 py-0.5 rounded bg-slate-950/80 border border-slate-700/70 text-sky-300 font-mono text-[11px]">$1</code>')
+    .replace(/\*([^*\n]+)\*/g, '<i class="text-slate-300">$1</i>')
+    .replace(/\n/g, '<br>');
+}
+
+function updateNocBadgeState(emp) {
+  if (!emp) return;
+  const nextCount = (emp.activeIssues ? emp.activeIssues.length : 0);
+  const nextGrade = emp.grade || 'A';
+  if (nextCount !== vnocAlertCount || nextGrade !== vnocGrade) {
+    vnocAlertCount = nextCount;
+    vnocGrade = nextGrade;
+    showTab();
+  }
+}
+
+function renderVnocOverview(d) {
+  if (!d) return;
+  vnocData = d;
+  const emp = d.employee || {};
+  const set = d.settings || {};
+  updateNocBadgeState(emp);
+
+  $('vnocName').textContent = emp.name || 'Budi (Virtual NOC)';
+  $('vnocRoleTitle').textContent = emp.roleTitle || 'Senior NOC Engineer & AI Analyst';
+  $('vnocStatusText').textContent = emp.statusText || 'Siaga & Memantau Jaringan';
+  $('vnocStatusText').className = 'font-medium ' + (
+    (emp.activeIssues || []).some((x) => x.level === 'critical') ? 'text-rose-400'
+      : (emp.activeIssues || []).length > 0 ? 'text-amber-400' : 'text-emerald-400'
+  );
+  $('vnocTaskText').textContent = emp.currentTask || 'Patroli rutin';
+  $('vnocLastPatrol').textContent = emp.lastPatrol ? 'Patroli: ' + new Date(emp.lastPatrol).toLocaleTimeString('id-ID') : '';
+
+  const provLabels = { builtin: 'Built-in Smart Engine', gemini: 'Hybrid + Gemini AI', openai: 'Hybrid + OpenAI', groq: 'Hybrid + Groq Llama 3', deepseek: 'Hybrid + DeepSeek AI' };
+  $('vnocEngineBadge').textContent = provLabels[set.aiProvider] || 'Smart Hybrid NOC';
+  $('vnocDutyBadge').textContent = emp.enabled ? '● ON DUTY 24/7' : '⏸ ISTIRAHAT';
+  $('vnocDutyBadge').className = 'px-2 py-0.5 rounded-md text-[11px] font-semibold ' + (emp.enabled ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-400');
+  $('vnocOnlineDot').className = 'absolute -bottom-0.5 -right-0.5 h-4 w-4 rounded-full ring-2 ring-slate-900 ' + (emp.enabled ? 'bg-emerald-400 animate-pulse' : 'bg-slate-500');
+
+  const score = emp.healthScore ?? 100;
+  const grade = emp.grade || 'A';
+  $('vnocScoreVal').textContent = score;
+  $('vnocScoreVal').className = 'text-xl sm:text-2xl font-bold tabular-nums ' + (score >= 85 ? 'text-emerald-400' : score >= 65 ? 'text-amber-400' : 'text-rose-400');
+  $('vnocGradeBox').textContent = grade;
+  $('vnocGradeBox').className = 'h-10 w-10 rounded-lg grid place-items-center text-lg font-extrabold border ' + (
+    score >= 85 ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300'
+      : score >= 65 ? 'bg-amber-500/20 border-amber-500/40 text-amber-300'
+      : 'bg-rose-500/20 border-rose-500/40 text-rose-300'
+  );
+
+  // Active Issues
+  const issues = emp.activeIssues || [];
+  $('vnocActiveIssuesBox').classList.toggle('hidden', !issues.length);
+  $('vnocIssuesCount').textContent = `${issues.length} Temuan`;
+  $('vnocActiveIssuesList').innerHTML = issues.map((iss) => {
+    const isCrit = iss.level === 'critical';
+    return `<div class="p-3 rounded-xl border ${isCrit ? 'bg-rose-950/30 border-rose-500/50' : 'bg-amber-500/10 border-amber-500/30'} space-y-1">
+      <div class="flex items-center justify-between gap-2">
+        <span class="font-semibold text-xs sm:text-sm ${isCrit ? 'text-rose-300' : 'text-amber-300'}">${isCrit ? '🚨' : '⚠️'} ${esc(iss.title)}</span>
+        <span class="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${isCrit ? 'bg-rose-500/30 text-rose-200' : 'bg-amber-500/20 text-amber-300'}">${esc(iss.category)}</span>
+      </div>
+      <p class="text-xs text-slate-300">${esc(iss.detail)}</p>
+      <p class="text-[11px] text-sky-300 pt-0.5"><b>🛠 Saran NOC:</b> ${esc(iss.action)}</p>
+    </div>`;
+  }).join('');
+
+  // Fill Settings Form once or when closed
+  if (!vnocSettingsFilled || $('vnocSettingsForm').classList.contains('hidden')) {
+    vnocSettingsFilled = true;
+    $('vnocSetName').value = set.name || 'Budi (Virtual NOC)';
+    $('vnocSetRole').value = set.roleTitle || 'Senior NOC Engineer & AI Analyst';
+    $('vnocSetCpu').value = set.cpuThreshold || 80;
+    $('vnocSetTemp').value = set.tempThreshold || 70;
+    $('vnocSetMassDrop').value = set.massDropThreshold || 5;
+    $('vnocSetFlap').value = set.flapThreshold || 4;
+    $('vnocSetShiftHours').value = set.shiftHours || '08:00,20:00';
+    $('vnocSetAiProvider').value = set.aiProvider || 'builtin';
+    $('vnocSetAiKey').value = set.aiApiKey || '';
+    $('vnocSetAiModel').value = set.aiModel || '';
+    $('vnocSetEnabled').checked = set.enabled !== false;
+    $('vnocSetShiftReport').checked = set.shiftReportEnabled !== false;
+    $('vnocSetTgIncident').checked = set.tgAlertIncident !== false;
+    $('vnocSetTgInteractive').checked = set.tgBotInteractive !== false;
+    $('vnocAiKeyBox').classList.toggle('hidden', ($('vnocSetAiProvider').value || 'builtin') === 'builtin');
+  }
+
+  // Render Logs
+  const logs = d.logs || [];
+  $('vnocLogCount').textContent = `(${fmtN(logs.length)})`;
+  $('vnocLogFeed').innerHTML = logs.length ? logs.map((l) => {
+    const badge = l.level === 'critical'
+      ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-500/30 text-rose-200">KRITIS</span>'
+      : l.level === 'warn'
+      ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300">PERINGATAN</span>'
+      : '<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-sky-500/20 text-sky-300">INFO</span>';
+    return `<div class="p-3 rounded-xl bg-slate-950/60 border ${!l.ack && l.level !== 'info' ? 'border-amber-500/40' : 'border-slate-800'} space-y-1.5">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5 flex-wrap">${badge}<span class="text-[11px] text-slate-500 uppercase font-semibold">${esc(l.category)}</span></div>
+        <span class="text-[11px] text-slate-500 tabular-nums">${fmtDT(l.ts)}</span>
+      </div>
+      <div class="font-semibold text-slate-200 text-xs sm:text-sm">${esc(l.title)}</div>
+      <div class="text-slate-400 whitespace-pre-line leading-relaxed">${esc(l.detail)}</div>
+      ${l.action ? `<div class="text-[11px] text-sky-400 pt-0.5"><b>🛠 Tindakan:</b> ${esc(l.action)}</div>` : ''}
+    </div>`;
+  }).join('') : '<div class="py-12 text-center text-slate-500">Belum ada catatan log patroli NOC.</div>';
+
+  // Render Chats
+  renderVnocChats(d.chats || [], emp.name || 'Budi (Virtual NOC)');
+}
+
+function renderVnocChats(chats, nocName = 'Budi (Virtual NOC)') {
+  const feed = $('vnocChatFeed');
+  if (!feed) return;
+  if (!chats.length) {
+    feed.innerHTML = `<div class="p-4 rounded-xl bg-slate-950/60 border border-slate-800 space-y-2">
+      <div class="flex items-center gap-2">
+        <span class="text-lg">👷‍♂️</span>
+        <span class="font-semibold text-sky-400">${esc(nocName)}</span>
+      </div>
+      <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">Halo! Saya <b>${esc(nocName)}</b>, Karyawan Virtual NOC Anda. Saya memantau kesehatan router, PPPoE, POP, serta anomali trafik secara otomatis 24/7.</p>
+      <p class="text-xs text-slate-400">Silakan klik tombol pertanyaan cepat di atas atau ketik langsung perintah seperti: <code class="text-sky-300">cek pelanggan0001</code>, <code class="text-sky-300">siapa yang sering putus?</code>, atau <code class="text-sky-300">status pop</code>.</p>
+    </div>`;
+    vnocLastChatCount = 0;
+    return;
+  }
+  const shouldScroll = chats.length !== vnocLastChatCount;
+  vnocLastChatCount = chats.length;
+  feed.innerHTML = chats.map((m) => {
+    const isUser = m.role === 'user';
+    const srcBadge = m.source === 'telegram' ? '<span class="px-1.5 py-0.2 rounded bg-sky-500/20 text-sky-300 text-[10px]">Telegram</span>' : '';
+    return `<div class="flex flex-col ${isUser ? 'items-end' : 'items-start'}">
+      <div class="flex items-center gap-1.5 text-[11px] text-slate-500 mb-1 px-1">
+        <span class="font-medium ${isUser ? 'text-slate-400' : 'text-sky-400'}">${isUser ? esc(m.sender) : '👷‍♂️ ' + esc(m.sender)}</span>
+        ${srcBadge}
+        <span>·</span>
+        <span class="tabular-nums">${new Date(m.ts).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}</span>
+      </div>
+      <div class="max-w-[92%] sm:max-w-[85%] rounded-2xl px-3.5 py-2.5 leading-relaxed ${
+        isUser ? 'bg-sky-600 text-white rounded-br-none' : 'bg-slate-950/80 border border-slate-800 text-slate-200 rounded-bl-none'
+      }">${isUser ? esc(m.text) : formatNocMarkdown(m.text)}</div>
+    </div>`;
+  }).join('');
+  if (shouldScroll) {
+    feed.scrollTop = feed.scrollHeight;
+  }
+}
+
+async function loadVnocOverview() {
+  try {
+    const r = await rq('/api/noc/overview');
+    if (r.ok) renderVnocOverview(await r.json());
+  } catch (e) { console.error(e); }
+}
+
+async function askVirtualNoc(messageText) {
+  const msg = String(messageText || '').trim();
+  if (!msg) return;
+  const inp = $('vnocChatInput');
+  const btn = $('vnocChatSendBtn');
+  inp.value = '';
+  btn.disabled = true;
+  btn.textContent = 'Menganalisa…';
+  try {
+    const r = await rq('/api/noc/chat', { method: 'POST', body: JSON.stringify({ message: msg }) });
+    const d = await r.json();
+    if (d.chats) renderVnocChats(d.chats, vnocData?.employee?.name);
+  } catch (e) { console.error(e); }
+  btn.disabled = false;
+  btn.textContent = 'Kirim';
+}
+
+$('vnocChatForm').onsubmit = (e) => {
+  e.preventDefault();
+  askVirtualNoc($('vnocChatInput').value);
+};
+$('vnocQuickPrompts').onclick = (e) => {
+  const b = e.target.closest('button[data-noc-ask]');
+  if (b) askVirtualNoc(b.dataset.nocAsk);
+};
+$('vnocClearChatBtn').onclick = async () => {
+  if (!confirm('Bersihkan riwayat percakapan dengan Virtual NOC pada router ini?')) return;
+  const r = await rq('/api/noc/chat/clear', { method: 'POST' });
+  const d = await r.json();
+  if (d.ok) renderVnocChats([], vnocData?.employee?.name);
+};
+$('vnocPatrolBtn').onclick = async () => {
+  $('vnocPatrolBtn').disabled = true;
+  $('vnocPatrolBtn').textContent = '⏳ Memeriksa…';
+  try {
+    const r = await rq('/api/noc/patrol', { method: 'POST' });
+    if (r.ok) renderVnocOverview(await r.json());
+  } catch (e) { console.error(e); }
+  $('vnocPatrolBtn').disabled = false;
+  $('vnocPatrolBtn').innerHTML = '<span>🔍 Patroli Sekarang</span>';
+};
+$('vnocReportBtn').onclick = async () => {
+  $('vnocReportBtn').disabled = true;
+  $('vnocReportBtn').textContent = '⏳ Menyusun…';
+  try {
+    const r = await rq('/api/noc/report', { method: 'POST', body: JSON.stringify({ sendTelegram: false }) });
+    const d = await r.json();
+    if (d.overview) renderVnocOverview(d.overview);
+    await askVirtualNoc('Buatkan laporan shift NOC lengkap hari ini');
+  } catch (e) { console.error(e); }
+  $('vnocReportBtn').disabled = false;
+  $('vnocReportBtn').innerHTML = '<span>📋 Buat Laporan Shift</span>';
+};
+$('vnocSendTgReportBtn').onclick = async () => {
+  $('vnocSendTgReportBtn').disabled = true;
+  $('vnocSetMsg').textContent = 'Mengirim laporan shift ke Telegram…';
+  $('vnocSetMsg').className = 'text-xs text-slate-400';
+  try {
+    const r = await rq('/api/noc/report', { method: 'POST', body: JSON.stringify({ sendTelegram: true }) });
+    const d = await r.json();
+    if (d.overview) renderVnocOverview(d.overview);
+    $('vnocSetMsg').textContent = '✓ Laporan shift dimasukkan ke antrean Telegram!';
+    $('vnocSetMsg').className = 'text-xs text-emerald-400';
+  } catch (e) {
+    $('vnocSetMsg').textContent = 'Gagal: ' + e.message;
+    $('vnocSetMsg').className = 'text-xs text-rose-400';
+  }
+  $('vnocSendTgReportBtn').disabled = false;
+};
+$('vnocConfigToggleBtn').onclick = () => {
+  $('vnocSettingsForm').classList.toggle('hidden');
+};
+$('vnocConfigCloseBtn').onclick = () => {
+  $('vnocSettingsForm').classList.add('hidden');
+};
+$('vnocSetAiProvider').onchange = () => {
+  $('vnocAiKeyBox').classList.toggle('hidden', $('vnocSetAiProvider').value === 'builtin');
+};
+$('vnocSettingsForm').onsubmit = async (e) => {
+  e.preventDefault();
+  $('vnocSetMsg').textContent = 'Menyimpan…';
+  $('vnocSetMsg').className = 'text-xs text-slate-400';
+  try {
+    const body = {
+      name: $('vnocSetName').value.trim(),
+      roleTitle: $('vnocSetRole').value.trim(),
+      cpuThreshold: +$('vnocSetCpu').value || 80,
+      tempThreshold: +$('vnocSetTemp').value || 70,
+      massDropThreshold: +$('vnocSetMassDrop').value || 5,
+      flapThreshold: +$('vnocSetFlap').value || 4,
+      shiftHours: $('vnocSetShiftHours').value.trim(),
+      aiProvider: $('vnocSetAiProvider').value,
+      aiApiKey: $('vnocSetAiKey').value.trim(),
+      aiModel: $('vnocSetAiModel').value.trim(),
+      enabled: $('vnocSetEnabled').checked,
+      shiftReportEnabled: $('vnocSetShiftReport').checked,
+      tgAlertIncident: $('vnocSetTgIncident').checked,
+      tgBotInteractive: $('vnocSetTgInteractive').checked,
+    };
+    const r = await rq('/api/noc/settings', { method: 'POST', body: JSON.stringify(body) });
+    const d = await r.json();
+    if (d.error) {
+      $('vnocSetMsg').textContent = d.error;
+      $('vnocSetMsg').className = 'text-xs text-rose-400';
+      return;
+    }
+    $('vnocSetMsg').textContent = '✓ Konfigurasi Karyawan Virtual NOC tersimpan';
+    $('vnocSetMsg').className = 'text-xs text-emerald-400';
+    await loadVnocOverview();
+  } catch (err) {
+    $('vnocSetMsg').textContent = 'Gagal: ' + err.message;
+    $('vnocSetMsg').className = 'text-xs text-rose-400';
+  }
+};
+$('vnocAckAllBtn').onclick = async () => {
+  const r = await rq('/api/noc/logs/ack', { method: 'POST', body: JSON.stringify({}) });
+  if (r.ok) renderVnocOverview(await r.json());
+};
+$('vnocClearLogBtn').onclick = async () => {
+  if (!confirm('Hapus seluruh catatan buku log patroli NOC pada router ini?')) return;
+  const r = await rq('/api/noc/logs/clear', { method: 'POST' });
+  if (r.ok) renderVnocOverview(await r.json());
+};
+
 async function tick() {
   if (!currentUser) return;
   try {
@@ -2146,6 +2676,7 @@ async function tick() {
       if (tab === 'grafik' && (range === 'live' || n % 12 === 0)) jobs.push(loadHistory());
       if (tab === 'riwayat' && n % 6 === 0) jobs.push(loadEvents());
       if (tab === 'pop' && n % 2 === 0) jobs.push(loadPops());
+      if (tab === 'vnoc' && n % 2 === 0) jobs.push(loadVnocOverview());
       await Promise.all(jobs);
     }
     n++;

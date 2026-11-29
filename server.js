@@ -25,7 +25,9 @@ const CFG = {
 };
 const DB = require('./db');
 const UPD = require('./update');
+const { createVirtualNoc } = require('./vnoc');
 const HIST_MAX = 360; // 360 * 10s = 1 hour
+let VNOC = null;
 
 // ---- Telegram Bot Notifier (with Queue, Rate-Limiter & 429 Flood Protection) ----
 const escTg = (s) => String(s ?? '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
@@ -438,6 +440,9 @@ class Collector {
       }
       if (downUsers.length || upUsers.length) {
         this.notifyPppoeChanges(downUsers, upUsers, sm);
+        if (VNOC) {
+          try { VNOC.onPppoeBatchChange(this, downUsers, upUsers, sm); } catch (err) { console.error('[vnoc]', err.message); }
+        }
       }
     } catch (e) {
       this.error = e.message;
@@ -567,6 +572,8 @@ if (!DB.listRouters().length) {
   }
 }
 DB.listRouters().forEach(startCollector);
+VNOC = createVirtualNoc({ DB, collectors, queueTelegram, sendTelegramMessage });
+VNOC.start();
 
 const publicRouter = (r) => {
   const c = collectors.get(r.id), s = c && r.enabled ? c.summary() : null;
@@ -827,8 +834,56 @@ http.createServer(async (req, res) => {
       if (reqRid && !canAccessRouter(reqRid)) return send(res, 403, { error: 'Anda tidak memiliki akses ke router ini' });
       const rid = (reqRid && allowedIds.includes(reqRid)) ? reqRid : allowedIds[0];
       const c = collectors.get(rid);
+
+      // Virtual NOC endpoints (works even if no router is configured yet)
+      if (u.pathname === '/api/noc/overview' && req.method === 'GET') {
+        return send(res, 200, VNOC.getOverview(rid));
+      }
+      if (u.pathname === '/api/noc/settings' && req.method === 'GET') {
+        const s = DB.getNocSettings();
+        return send(res, 200, { ...s, aiApiKey: s.aiApiKey ? '••••••••' + s.aiApiKey.slice(-4) : '', hasAiKey: !!s.aiApiKey });
+      }
+      if (u.pathname === '/api/noc/settings' && (req.method === 'POST' || req.method === 'PUT')) {
+        const b = await readBody(req);
+        // Preserve existing API key if masked or omitted unless clearAiKey is passed
+        if (b.aiApiKey && String(b.aiApiKey).startsWith('••••')) delete b.aiApiKey;
+        const s = DB.setNocSettings(b);
+        VNOC.runPatrolAll();
+        return send(res, 200, { ...s, aiApiKey: s.aiApiKey ? '••••••••' + s.aiApiKey.slice(-4) : '', hasAiKey: !!s.aiApiKey });
+      }
+      if (u.pathname === '/api/noc/patrol' && req.method === 'POST') {
+        if (c) VNOC.patrolCollector(c, DB.getNocSettings());
+        else VNOC.runPatrolAll();
+        return send(res, 200, VNOC.getOverview(rid));
+      }
+      if (u.pathname === '/api/noc/report' && req.method === 'POST') {
+        const b = await readBody(req);
+        const rep = VNOC.generateShiftReport(rid, !!b.sendTelegram);
+        return send(res, 200, { ...rep, overview: VNOC.getOverview(rid) });
+      }
+      if (u.pathname === '/api/noc/chat' && req.method === 'POST') {
+        const b = await readBody(req);
+        const sender = authUser?.name || authUser?.username || 'Operator';
+        const resChat = await VNOC.chat({ routerId: rid, message: b.message, sender, source: 'web', saveHistory: true });
+        return send(res, 200, { ...resChat, chats: DB.listNocChats(rid, 60) });
+      }
+      if (u.pathname === '/api/noc/chat/clear' && req.method === 'POST') {
+        DB.clearNocChats(rid);
+        return send(res, 200, { ok: true, chats: [] });
+      }
+      if (u.pathname === '/api/noc/logs/ack' && req.method === 'POST') {
+        const b = await readBody(req);
+        if (b.id) DB.ackNocLog(+b.id);
+        else DB.ackAllNocLogs(rid);
+        return send(res, 200, VNOC.getOverview(rid));
+      }
+      if (u.pathname === '/api/noc/logs/clear' && req.method === 'POST') {
+        DB.clearNocLogs(rid);
+        return send(res, 200, VNOC.getOverview(rid));
+      }
+
       if (!c) return send(res, 404, { error: 'no router' });
-      if (u.pathname === '/api/summary') return send(res, 200, { ...c.summary(), routerId: c.id });
+      if (u.pathname === '/api/summary') return send(res, 200, { ...c.summary(), routerId: c.id, noc: VNOC.getOverview(c.id).employee });
       if (u.pathname === '/api/pppoe') return send(res, 200, c.pppoe(q));
       if (u.pathname === '/api/history') {
         if (!q.get('from')) return send(res, 200, c.liveHistory());
@@ -943,7 +998,7 @@ http.createServer(async (req, res) => {
     if (!file.startsWith(path.join(__dirname, 'public'))) { res.writeHead(403); return res.end(); }
     fs.readFile(file, (e, d) => {
       if (e) { res.writeHead(404); return res.end('Not found'); }
-      res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' }); res.end(d);
+      res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache, must-revalidate' }); res.end(d);
     });
   } catch (e) { send(res, 400, { error: e.message }); }
 }).listen(CFG.portWeb, env('HOST', '0.0.0.0'), () => console.log(`NodeStats on http://localhost:${CFG.portWeb}  (${collectors.size} router)`));

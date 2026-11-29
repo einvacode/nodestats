@@ -55,9 +55,31 @@ db.exec(`
     router_ids TEXT NOT NULL DEFAULT '',
     created_at INTEGER NOT NULL DEFAULT 0
   );
+  CREATE TABLE IF NOT EXISTS noc_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    router_id INTEGER NOT NULL DEFAULT 0,
+    ts INTEGER NOT NULL,
+    level TEXT NOT NULL DEFAULT 'info',
+    category TEXT NOT NULL DEFAULT 'patrol',
+    title TEXT NOT NULL,
+    detail TEXT NOT NULL DEFAULT '',
+    action TEXT NOT NULL DEFAULT '',
+    ack INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE TABLE IF NOT EXISTS noc_chats (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    router_id INTEGER NOT NULL DEFAULT 0,
+    ts INTEGER NOT NULL,
+    sender TEXT NOT NULL,
+    role TEXT NOT NULL,
+    text TEXT NOT NULL,
+    source TEXT NOT NULL DEFAULT 'web'
+  );
   CREATE INDEX IF NOT EXISTS idx_events_r_ts ON events(router_id, ts);
   CREATE INDEX IF NOT EXISTS idx_events_r_name ON events(router_id, name, ts);
   CREATE INDEX IF NOT EXISTS idx_pop_events_r_ts ON pop_events(router_id, ts);
+  CREATE INDEX IF NOT EXISTS idx_noc_logs_r_ts ON noc_logs(router_id, ts);
+  CREATE INDEX IF NOT EXISTS idx_noc_chats_r_ts ON noc_chats(router_id, ts);
 `);
 if (!hasCol('users', 'router_ids')) {
   db.exec("ALTER TABLE users ADD COLUMN router_ids TEXT NOT NULL DEFAULT ''");
@@ -196,9 +218,119 @@ function updateRouter(id, r) {
 }
 function deleteRouter(id) {
   tx(() => {
-    for (const t of ['samples', 'if_samples', 'events', 'pops', 'pop_events']) db.prepare(`DELETE FROM ${t} WHERE router_id = ?`).run(id);
+    for (const t of ['samples', 'if_samples', 'events', 'pops', 'pop_events', 'noc_logs', 'noc_chats']) db.prepare(`DELETE FROM ${t} WHERE router_id = ?`).run(id);
     db.prepare('DELETE FROM routers WHERE id = ?').run(id);
   });
+}
+
+// ---- Virtual NOC settings, logs & chats ----
+const DEFAULT_NOC_SETTINGS = {
+  nocEnabled: '1',
+  nocName: 'Budi (Virtual NOC)',
+  nocRoleTitle: 'Senior NOC Engineer & AI Analyst',
+  nocPatrolSec: '30',
+  nocCpuThreshold: '80',
+  nocMemThreshold: '85',
+  nocTempThreshold: '70',
+  nocMassDropThreshold: '5',
+  nocFlapThreshold: '4',
+  nocShiftReportEnabled: '1',
+  nocShiftHours: '08:00,20:00',
+  nocTgAlertIncident: '1',
+  nocTgBotInteractive: '1',
+  nocAiProvider: 'builtin', // 'builtin' | 'gemini' | 'openai' | 'groq' | 'deepseek'
+  nocAiApiKey: '',
+  nocAiModel: '',
+  nocLastShiftSlot: '',
+};
+function getNocSettings() {
+  const out = { ...DEFAULT_NOC_SETTINGS };
+  for (const r of db.prepare('SELECT key, value FROM settings').all()) {
+    if (r.key in DEFAULT_NOC_SETTINGS) out[r.key] = r.value;
+  }
+  return {
+    enabled: out.nocEnabled !== '0',
+    name: out.nocName || 'Budi (Virtual NOC)',
+    roleTitle: out.nocRoleTitle || 'Senior NOC Engineer & AI Analyst',
+    patrolSec: Math.max(15, Math.min(600, +out.nocPatrolSec || 30)),
+    cpuThreshold: Math.max(30, Math.min(99, +out.nocCpuThreshold || 80)),
+    memThreshold: Math.max(40, Math.min(99, +out.nocMemThreshold || 85)),
+    tempThreshold: Math.max(40, Math.min(100, +out.nocTempThreshold || 70)),
+    massDropThreshold: Math.max(2, Math.min(1000, +out.nocMassDropThreshold || 5)),
+    flapThreshold: Math.max(2, Math.min(100, +out.nocFlapThreshold || 4)),
+    shiftReportEnabled: out.nocShiftReportEnabled !== '0',
+    shiftHours: out.nocShiftHours || '08:00,20:00',
+    tgAlertIncident: out.nocTgAlertIncident !== '0',
+    tgBotInteractive: out.nocTgBotInteractive !== '0',
+    aiProvider: out.nocAiProvider || 'builtin',
+    aiApiKey: out.nocAiApiKey || '',
+    aiModel: out.nocAiModel || '',
+    lastShiftSlot: out.nocLastShiftSlot || '',
+  };
+}
+function setNocSettings(obj) {
+  tx(() => {
+    if (obj.enabled !== undefined) upSetting.run('nocEnabled', obj.enabled ? '1' : '0');
+    if (obj.name !== undefined) upSetting.run('nocName', String(obj.name || 'Budi (Virtual NOC)').trim().slice(0, 80));
+    if (obj.roleTitle !== undefined) upSetting.run('nocRoleTitle', String(obj.roleTitle || 'Senior NOC Engineer').trim().slice(0, 100));
+    if (obj.patrolSec !== undefined) upSetting.run('nocPatrolSec', String(Math.max(15, Math.min(600, +obj.patrolSec || 30))));
+    if (obj.cpuThreshold !== undefined) upSetting.run('nocCpuThreshold', String(Math.max(30, Math.min(99, +obj.cpuThreshold || 80))));
+    if (obj.memThreshold !== undefined) upSetting.run('nocMemThreshold', String(Math.max(40, Math.min(99, +obj.memThreshold || 85))));
+    if (obj.tempThreshold !== undefined) upSetting.run('nocTempThreshold', String(Math.max(40, Math.min(100, +obj.tempThreshold || 70))));
+    if (obj.massDropThreshold !== undefined) upSetting.run('nocMassDropThreshold', String(Math.max(2, Math.min(1000, +obj.massDropThreshold || 5))));
+    if (obj.flapThreshold !== undefined) upSetting.run('nocFlapThreshold', String(Math.max(2, Math.min(100, +obj.flapThreshold || 4))));
+    if (obj.shiftReportEnabled !== undefined) upSetting.run('nocShiftReportEnabled', obj.shiftReportEnabled ? '1' : '0');
+    if (obj.shiftHours !== undefined) upSetting.run('nocShiftHours', String(obj.shiftHours || '08:00,20:00').trim().slice(0, 100));
+    if (obj.tgAlertIncident !== undefined) upSetting.run('nocTgAlertIncident', obj.tgAlertIncident ? '1' : '0');
+    if (obj.tgBotInteractive !== undefined) upSetting.run('nocTgBotInteractive', obj.tgBotInteractive ? '1' : '0');
+    if (obj.aiProvider !== undefined) upSetting.run('nocAiProvider', String(obj.aiProvider || 'builtin').trim().slice(0, 30));
+    if (obj.aiApiKey !== undefined) upSetting.run('nocAiApiKey', String(obj.aiApiKey ?? '').trim().slice(0, 300));
+    if (obj.aiModel !== undefined) upSetting.run('nocAiModel', String(obj.aiModel ?? '').trim().slice(0, 100));
+    if (obj.lastShiftSlot !== undefined) upSetting.run('nocLastShiftSlot', String(obj.lastShiftSlot ?? '').trim().slice(0, 60));
+  });
+  return getNocSettings();
+}
+function addNocLog(e) {
+  try {
+    const info = db.prepare('INSERT INTO noc_logs (router_id, ts, level, category, title, detail, action, ack) VALUES (?,?,?,?,?,?,?,?)')
+      .run(e.router_id || 0, e.ts || Math.floor(Date.now() / 1000), e.level || 'info', e.category || 'patrol', String(e.title || '').slice(0, 300), String(e.detail || '').slice(0, 2000), String(e.action || '').slice(0, 1000), e.ack ? 1 : 0);
+    return Number(info.lastInsertRowid);
+  } catch (err) { console.error('[db] noc_logs', err.message); return 0; }
+}
+function listNocLogs(rid, limit = 100) {
+  const rows = rid
+    ? db.prepare('SELECT * FROM noc_logs WHERE router_id = ? OR router_id = 0 ORDER BY ts DESC, id DESC LIMIT ?').all(rid, limit)
+    : db.prepare('SELECT * FROM noc_logs ORDER BY ts DESC, id DESC LIMIT ?').all(limit);
+  return rows.map((r) => ({ ...r, ts: r.ts * 1000, ack: !!r.ack }));
+}
+function ackNocLog(id) {
+  db.prepare('UPDATE noc_logs SET ack = 1 WHERE id = ?').run(id);
+}
+function ackAllNocLogs(rid) {
+  if (rid) db.prepare('UPDATE noc_logs SET ack = 1 WHERE router_id = ? OR router_id = 0').run(rid);
+  else db.prepare('UPDATE noc_logs SET ack = 1').run();
+}
+function clearNocLogs(rid) {
+  if (rid) db.prepare('DELETE FROM noc_logs WHERE router_id = ?').run(rid);
+  else db.prepare('DELETE FROM noc_logs').run();
+}
+function addNocChat(m) {
+  try {
+    const ts = m.ts || Math.floor(Date.now() / 1000);
+    const info = db.prepare('INSERT INTO noc_chats (router_id, ts, sender, role, text, source) VALUES (?,?,?,?,?,?)')
+      .run(m.router_id || 0, ts, String(m.sender || 'NOC').slice(0, 80), m.role || 'assistant', String(m.text || '').slice(0, 4000), m.source || 'web');
+    return { id: Number(info.lastInsertRowid), router_id: m.router_id || 0, ts: ts * 1000, sender: m.sender, role: m.role, text: m.text, source: m.source || 'web' };
+  } catch (err) { console.error('[db] noc_chats', err.message); return null; }
+}
+function listNocChats(rid, limit = 80) {
+  const rows = rid
+    ? db.prepare('SELECT * FROM noc_chats WHERE router_id = ? OR router_id = 0 ORDER BY id DESC LIMIT ?').all(rid, limit)
+    : db.prepare('SELECT * FROM noc_chats ORDER BY id DESC LIMIT ?').all(limit);
+  return rows.reverse().map((r) => ({ ...r, ts: r.ts * 1000 }));
+}
+function clearNocChats(rid) {
+  if (rid) db.prepare('DELETE FROM noc_chats WHERE router_id = ?').run(rid);
+  else db.prepare('DELETE FROM noc_chats').run();
 }
 
 // ---- POPs CRUD & events ----
@@ -412,7 +544,7 @@ function userEvents({ rid, name, from, to }) {
 function prune() {
   const cutoff = Math.floor(Date.now() / 1000) - RETENTION_DAYS * 86400;
   try {
-    for (const t of ['samples', 'if_samples', 'events', 'pop_events']) db.prepare(`DELETE FROM ${t} WHERE ts < ?`).run(cutoff);
+    for (const t of ['samples', 'if_samples', 'events', 'pop_events', 'noc_logs', 'noc_chats']) db.prepare(`DELETE FROM ${t} WHERE ts < ?`).run(cutoff);
   } catch (e) { console.error('[db] prune', e.message); }
 }
 prune(); setInterval(prune, 6 * 3600 * 1000).unref();
@@ -422,6 +554,7 @@ process.on('SIGINT', () => { flushAll(true); process.exit(0); });
 
 module.exports = {
   getSettings, setSettings, getTelegramSettings, setTelegramSettings,
+  getNocSettings, setNocSettings, addNocLog, listNocLogs, ackNocLog, ackAllNocLogs, clearNocLogs, addNocChat, listNocChats, clearNocChats,
   listRouters, getRouter, addRouter, updateRouter, deleteRouter,
   listPops, getPop, addPop, updatePop, deletePop, addPopEvent, listPopEvents,
   listUsers, getUser, verifyUser, addUser, updateUser, deleteUser, ensureDefaultUsers, getAuthSecret,
