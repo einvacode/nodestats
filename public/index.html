@@ -123,6 +123,31 @@ try {
   html.light #popAlarmBanner .bg-rose-900\/80 { background-color: #ffe4e6 !important; border-color: #fda4af !important; color: #881337 !important; }
   html.light #popAlarmBanner .bg-rose-800\/80 { background-color: #fecdd3 !important; color: #881337 !important; border-color: #fb7185 !important; }
   html.light [class*="color-scheme:dark"] { color-scheme: light !important; }
+
+  /* Virtual NOC Office 2.5D Room Animations */
+  #vofficeStage {
+    background-image:
+      radial-gradient(circle at 50% 25%, rgba(14, 165, 233, 0.12), transparent 65%),
+      linear-gradient(to right, rgba(148, 163, 184, 0.06) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(148, 163, 184, 0.06) 1px, transparent 1px);
+    background-size: 100% 100%, 28px 28px, 28px 28px;
+  }
+  @keyframes vnocBob {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-5px); }
+  }
+  @keyframes vnocWalkBounce {
+    0%, 100% { transform: translateY(0px) rotate(-3deg); }
+    50% { transform: translateY(-7px) rotate(3deg); }
+  }
+  @keyframes vnocLedBlink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.25; }
+  }
+  .vnoc-char-idle { animation: vnocBob 2.6s ease-in-out infinite; }
+  .vnoc-char-walk { animation: vnocWalkBounce 0.45s ease-in-out infinite; }
+  .vnoc-led-fast { animation: vnocLedBlink 0.7s ease-in-out infinite; }
+  .vnoc-led-slow { animation: vnocLedBlink 1.8s ease-in-out infinite; }
 </style>
 </head>
 <body class="bg-slate-950 text-slate-200 min-h-screen flex flex-col w-full">
@@ -546,6 +571,138 @@ try {
           <span id="vnocIssuesCount" class="px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 text-[11px]"></span>
         </div>
         <div id="vnocActiveIssuesList" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
+      </div>
+    </section>
+
+    <!-- INTERACTIVE 2D VIRTUAL NOC OFFICE & CONTROL ROOM -->
+    <section class="rounded-xl bg-slate-900 border border-slate-800 overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between gap-2 flex-wrap bg-slate-950/50">
+        <div class="flex items-center gap-2">
+          <span class="h-2.5 w-2.5 rounded-full bg-emerald-400 animate-ping"></span>
+          <h3 class="text-xs sm:text-sm font-bold uppercase tracking-wider text-sky-400">🏢 Ruang Kantor &amp; Pusat Komando Virtual NOC (Live 24/7)</h3>
+        </div>
+        <div class="flex items-center gap-2 text-[11px] text-slate-400 flex-wrap">
+          <span>Klik stasiun kerja di bawah untuk menyuruh Karyawan Virtual memeriksa area tersebut:</span>
+          <button type="button" data-voffice-go="wall" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-sky-600/30 hover:text-sky-300 border border-slate-700 transition">🖥 Layar Monitor</button>
+          <button type="button" data-voffice-go="desk" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-sky-600/30 hover:text-sky-300 border border-slate-700 transition">💻 Meja AI NOC</button>
+          <button type="button" data-voffice-go="rack" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-sky-600/30 hover:text-sky-300 border border-slate-700 transition">🗄 Rak Server &amp; OLT</button>
+          <button type="button" data-voffice-go="board" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-sky-600/30 hover:text-sky-300 border border-slate-700 transition">📊 Papan Prediksi AI</button>
+        </div>
+      </div>
+
+      <!-- 2D Office Floor Canvas -->
+      <div id="vofficeStage" class="relative w-full h-[330px] sm:h-[310px] overflow-hidden select-none p-3 sm:p-5 flex flex-col justify-between">
+        <!-- Top Row: 4 Interactive NOC Office Stations -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 z-10">
+          <!-- Station 1: Big Wall Monitor (PPPoE & Traffic) -->
+          <div data-voffice-station="wall" class="cursor-pointer group rounded-xl bg-slate-950/85 border border-slate-700/80 hover:border-sky-500 p-2.5 sm:p-3 transition shadow-lg">
+            <div class="flex items-center justify-between text-[11px] text-slate-400 mb-1.5">
+              <span class="font-bold text-sky-400 group-hover:underline">🖥 WALL MONITOR NOC</span>
+              <span id="voWallLed" class="h-2 w-2 rounded-full bg-emerald-400 vnoc-led-fast"></span>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5 text-[11px] bg-slate-900/90 rounded-lg p-2 border border-slate-800 font-mono">
+              <div>
+                <div class="text-[10px] text-slate-500">PPPoE ON</div>
+                <div id="voPppoeOn" class="font-bold text-emerald-400 text-xs sm:text-sm">-</div>
+              </div>
+              <div>
+                <div class="text-[10px] text-slate-500">PPPoE OFF</div>
+                <div id="voPppoeOff" class="font-bold text-rose-400 text-xs sm:text-sm">-</div>
+              </div>
+              <div class="col-span-2 pt-1 border-t border-slate-800/80 flex items-center justify-between">
+                <span class="text-[10px] text-slate-500">TRAFIK</span>
+                <span id="voTrafficVal" class="text-sky-300 font-semibold text-[11px]">0 Mbps</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Station 2: AI Analyst Workstation Desk -->
+          <div data-voffice-station="desk" class="cursor-pointer group rounded-xl bg-slate-950/85 border border-slate-700/80 hover:border-sky-500 p-2.5 sm:p-3 transition shadow-lg">
+            <div class="flex items-center justify-between text-[11px] text-slate-400 mb-1.5">
+              <span class="font-bold text-indigo-400 group-hover:underline">💻 MEJA KOMANDO AI</span>
+              <span class="px-1.5 py-0.2 rounded bg-indigo-500/20 text-indigo-300 text-[10px] font-mono">TERMINAL</span>
+            </div>
+            <div class="bg-slate-900/90 rounded-lg p-2 border border-slate-800 space-y-1 text-[11px]">
+              <div class="flex items-center justify-between">
+                <span class="text-slate-500">Status AI:</span>
+                <span id="voAiState" class="text-emerald-400 font-semibold">Aktif Menganalisa</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-slate-500">Skor Jaringan:</span>
+                <span id="voDeskScore" class="font-mono font-bold text-sky-300">100/100 (A)</span>
+              </div>
+              <div class="text-[10px] text-slate-400 truncate">☕ Kopi NOC siap · Klik untuk diagnosa AI</div>
+            </div>
+          </div>
+
+          <!-- Station 3: MikroTik Core & POP OLT Server Rack -->
+          <div data-voffice-station="rack" class="cursor-pointer group rounded-xl bg-slate-950/85 border border-slate-700/80 hover:border-sky-500 p-2.5 sm:p-3 transition shadow-lg">
+            <div class="flex items-center justify-between text-[11px] text-slate-400 mb-1.5">
+              <span class="font-bold text-emerald-400 group-hover:underline">🗄 RAK MIKROTIK &amp; OLT</span>
+              <div class="flex items-center gap-1">
+                <span class="h-1.5 w-1.5 rounded-full bg-emerald-400 vnoc-led-fast"></span>
+                <span class="h-1.5 w-1.5 rounded-full bg-sky-400 vnoc-led-slow"></span>
+                <span id="voRackAlarmLed" class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
+              </div>
+            </div>
+            <div class="bg-slate-900/90 rounded-lg p-2 border border-slate-800 space-y-1 font-mono text-[11px]">
+              <div class="flex items-center justify-between">
+                <span class="text-slate-500">CPU / RAM:</span>
+                <span id="voRackCpuMem" class="text-slate-200 font-semibold">- / -</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-slate-500">Suhu / POP:</span>
+                <span id="voRackTempPop" class="text-emerald-400 font-semibold">-</span>
+              </div>
+              <div class="w-full bg-slate-800 h-1.5 rounded overflow-hidden">
+                <div id="voRackCpuBar" class="bg-emerald-500 h-1.5 transition-all" style="width:15%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Station 4: AI Anomaly & Incident Whiteboard -->
+          <div data-voffice-station="board" class="cursor-pointer group rounded-xl bg-slate-950/85 border border-slate-700/80 hover:border-sky-500 p-2.5 sm:p-3 transition shadow-lg">
+            <div class="flex items-center justify-between text-[11px] text-slate-400 mb-1.5">
+              <span class="font-bold text-amber-400 group-hover:underline">📊 PAPAN PREDIKSI AI</span>
+              <span id="voBoardBadge" class="px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">AMAN</span>
+            </div>
+            <div class="bg-slate-900/90 rounded-lg p-2 border border-slate-800 space-y-1 text-[11px]">
+              <div id="voBoardLine1" class="text-slate-200 font-medium truncate">• Tren CPU &amp; Trafik Stabil</div>
+              <div id="voBoardLine2" class="text-slate-400 truncate">• 0 Insiden Kritis Aktif</div>
+              <div class="text-[10px] text-sky-400 truncate">Klik untuk laporan shift &amp; prediksi</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Floor: Animated Walking Virtual NOC Employee Character + Live Speech Bubble -->
+        <div class="relative w-full h-32 sm:h-36 mt-auto border-t border-slate-800/70 bg-slate-950/40 rounded-xl">
+          <!-- Floor Station Markers -->
+          <div class="absolute bottom-2 inset-x-6 flex justify-between text-[10px] font-mono text-slate-600 pointer-events-none">
+            <span>[POS 1: MONITOR]</span>
+            <span>[POS 2: MEJA AI]</span>
+            <span>[POS 3: RAK SERVER]</span>
+            <span>[POS 4: PAPAN SLA]</span>
+          </div>
+
+          <!-- Moving Character Container -->
+          <div id="voActor" class="absolute bottom-4 transition-all duration-1000 ease-in-out flex flex-col items-center" style="left: 28%; transform: translateX(-50%);">
+            <!-- Speech Bubble above character -->
+            <div id="voBubble" class="mb-2 px-3 py-1.5 rounded-2xl bg-slate-900/95 border border-sky-500/50 text-slate-100 text-[11px] sm:text-xs shadow-xl max-w-[240px] sm:max-w-[310px] text-center leading-snug relative">
+              <span id="voBubbleText">👷‍♂️ Halo! Saya sedang berpatroli memeriksa seluruh sesi PPPoE &amp; POP…</span>
+              <span class="block text-[10px] text-sky-400 font-mono mt-0.5" id="voBubbleSub">Status: Patroli Aktif</span>
+            </div>
+
+            <!-- Character Avatar Figure -->
+            <div id="voAvatarBox" class="vnoc-char-idle relative flex flex-col items-center cursor-pointer group" title="Klik untuk menyapa Karyawan Virtual NOC">
+              <div id="voAvatarRing" class="h-12 w-12 sm:h-14 sm:w-14 rounded-2xl bg-gradient-to-b from-sky-500/30 to-indigo-600/30 border-2 border-sky-400 shadow-lg shadow-sky-500/20 flex items-center justify-center text-2xl sm:text-3xl group-hover:scale-110 transition">
+                👷‍♂️
+              </div>
+              <div class="mt-1 px-2 py-0.2 rounded-full bg-slate-900 border border-slate-700 text-[10px] font-bold text-sky-300 whitespace-nowrap shadow">
+                <span id="voActorName">Budi (Virtual NOC)</span>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -1235,6 +1392,8 @@ async function loadSummary() {
   if (sel.options.length !== names.length) { const cur = sel.value; sel.innerHTML = names.map((n) => `<option>${esc(n)}</option>`).join(''); const want = cur || ST.iface; if (names.includes(want)) sel.value = want; }
   if (Array.isArray(s.pops)) updatePopState(s.pops);
   if (s.noc) updateNocBadgeState(s.noc);
+  lastSummaryData = s;
+  updateVirtualOfficeTelemetry(s);
 }
 
 let page = ST.page || 1, timer;
@@ -2407,10 +2566,93 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeUpd()
 setInterval(() => { if (currentUser) loadUpd(); }, 10 * 60 * 1000);
 
 let n = 0;
-// ---- Virtual NOC Frontend Logic ----
+let lastSummaryData = null;
+// ---- Virtual NOC Frontend Logic & 2D Virtual Office Engine ----
 let vnocData = null;
 let vnocSettingsFilled = false;
 let vnocLastChatCount = -1;
+const VO_POSITIONS = {
+  wall: { left: '14%', label: 'POS 1: Memeriksa Layar Wall Monitor PPPoE & Trafik' },
+  desk: { left: '38%', label: 'POS 2: Menganalisa Telemetri di Meja Komando AI' },
+  rack: { left: '63%', label: 'POS 3: Memeriksa Suhu, CPU & Port Rak MikroTik / OLT' },
+  board: { left: '86%', label: 'POS 4: Menyusun Proyeksi Tren & SLA di Papan AI' },
+};
+const VO_KEYS = ['wall', 'desk', 'rack', 'board'];
+let voStepIdx = 1;
+
+function moveVirtualNocActor(stationKey, customSpeech, customSub) {
+  const actor = $('voActor');
+  const avatarBox = $('voAvatarBox');
+  if (!actor || !VO_POSITIONS[stationKey]) return;
+  const pos = VO_POSITIONS[stationKey];
+  if (avatarBox) {
+    avatarBox.classList.remove('vnoc-char-idle');
+    avatarBox.classList.add('vnoc-char-walk');
+    setTimeout(() => {
+      avatarBox.classList.remove('vnoc-char-walk');
+      avatarBox.classList.add('vnoc-char-idle');
+    }, 950);
+  }
+  actor.style.left = pos.left;
+  if (customSpeech && $('voBubbleText')) $('voBubbleText').textContent = customSpeech;
+  if ($('voBubbleSub')) $('voBubbleSub').textContent = customSub || pos.label;
+}
+
+function updateVirtualOfficeTelemetry(s) {
+  if (!s || !$('voPppoeOn')) return;
+  const p = s.pppoe || {};
+  const r = s.router || {};
+  $('voPppoeOn').textContent = fmtN(p.online || 0);
+  $('voPppoeOff').textContent = fmtN(p.offline || 0);
+
+  let totRx = 0, totTx = 0;
+  for (const i of s.ifaces || []) {
+    if (['ether', 'sfp', 'qsfp', 'bonding'].includes(i.type) || /^(ether|sfp|qsfp|bond)/.test(i.name)) {
+      totRx += i.rxbps || 0;
+      totTx += i.txbps || 0;
+    }
+  }
+  $('voTrafficVal').textContent = `↓${fmtBps(totRx)} ↑${fmtBps(totTx)}`;
+  $('voRackCpuMem').textContent = `${r.cpu || 0}% / ${r.memUsedPct || 0}%`;
+  const enPops = (s.pops || []).filter((x) => x.enabled);
+  const downPops = enPops.filter((x) => x.status === 'down');
+  $('voRackTempPop').textContent = `${r.temp != null ? r.temp + '°C' : 'Normal'} · ${enPops.length - downPops.length}/${enPops.length} POP`;
+  $('voRackTempPop').className = 'font-semibold ' + (downPops.length ? 'text-rose-400' : 'text-emerald-400');
+  $('voRackCpuBar').style.width = Math.min(100, r.cpu || 5) + '%';
+  $('voRackCpuBar').className = 'h-1.5 transition-all ' + ((r.cpu || 0) >= 80 ? 'bg-rose-500' : (r.cpu || 0) >= 55 ? 'bg-amber-500' : 'bg-emerald-500');
+  $('voRackAlarmLed').className = 'h-1.5 w-1.5 rounded-full ' + (downPops.length || (r.cpu || 0) >= 80 ? 'bg-rose-500 vnoc-led-fast' : 'bg-emerald-400');
+}
+
+function cycleVirtualOfficePatrol() {
+  if (document.hidden || tab !== 'vnoc') return;
+  voStepIdx = (voStepIdx + 1) % VO_KEYS.length;
+  const key = VO_KEYS[voStepIdx];
+  const emp = vnocData?.employee || {};
+  const s = lastSummaryData;
+  const p = s?.pppoe || {};
+  const r = s?.router || {};
+  const issues = emp.activeIssues || [];
+
+  if (issues.some((x) => x.level === 'critical')) {
+    const crit = issues.find((x) => x.level === 'critical');
+    moveVirtualNocActor('rack', `🚨 Darurat! ${crit.title}. Segera cek rekomendasi perbaikan saya!`, 'Status: Siaga Insiden Kritis');
+    return;
+  }
+
+  let speech = '';
+  if (key === 'wall') {
+    speech = `🖥 Memantau Wall Monitor: ${fmtN(p.online || 0)} PPPoE Online (${p.pct || 0}%), ${fmtN(p.offline || 0)} Offline.`;
+  } else if (key === 'desk') {
+    speech = `💻 AI NOC aktif menganalisa paket data. Skor kesehatan jaringan saat ini ${emp.healthScore ?? 100}/100 (Grade ${emp.grade || 'A'}).`;
+  } else if (key === 'rack') {
+    speech = `🗄 Mengecek rak server MikroTik: CPU ${r.cpu || 0}%, RAM ${r.memUsedPct || 0}%${r.temp != null ? `, suhu ${r.temp}°C` : ''} — semua terkendali.`;
+  } else {
+    const pred = (emp.predictions || [])[0];
+    speech = pred ? `📊 Papan Prediksi AI: ${pred.title} — ${pred.recommendation}` : `📊 Semua indikator SLA & proyeksi trafik berada di zona hijau.`;
+  }
+  moveVirtualNocActor(key, speech);
+}
+setInterval(cycleVirtualOfficePatrol, 6500);
 
 function formatNocMarkdown(txt) {
   return esc(txt || '')
@@ -2475,6 +2717,26 @@ function renderVnocOverview(d) {
       : score >= 65 ? 'bg-amber-500/20 border-amber-500/40 text-amber-300'
       : 'bg-rose-500/20 border-rose-500/40 text-rose-300'
   );
+
+  // Sync Virtual Office Room Elements
+  if ($('voActorName')) $('voActorName').textContent = emp.name || 'Budi (Virtual NOC)';
+  if ($('voDeskScore')) $('voDeskScore').textContent = `${score}/100 (Grade ${grade})`;
+  if ($('voAiState')) {
+    $('voAiState').textContent = emp.enabled ? 'AI Aktif Memantau' : 'Istirahat';
+    $('voAiState').className = 'font-semibold ' + (emp.enabled ? 'text-emerald-400' : 'text-slate-500');
+  }
+  const issuesList = emp.activeIssues || [];
+  if ($('voBoardBadge')) {
+    const hasCrit = issuesList.some((x) => x.level === 'critical');
+    $('voBoardBadge').textContent = hasCrit ? 'KRITIS' : issuesList.length ? `${issuesList.length} ISU` : 'AMAN';
+    $('voBoardBadge').className = 'px-1.5 py-0.2 rounded text-[10px] font-bold ' + (
+      hasCrit ? 'bg-rose-500/30 text-rose-200 animate-pulse' : issuesList.length ? 'bg-amber-500/20 text-amber-300' : 'bg-emerald-500/20 text-emerald-300'
+    );
+    const pred0 = (emp.predictions || [])[0];
+    $('voBoardLine1').textContent = '• ' + (pred0 ? pred0.title : 'Tren CPU & Trafik Stabil');
+    $('voBoardLine2').textContent = '• ' + (issuesList.length ? issuesList[0].title : '0 Insiden Kritis Aktif');
+  }
+  if (lastSummaryData) updateVirtualOfficeTelemetry(lastSummaryData);
 
   // Render AI Anomaly & Trend Predictions
   const preds = emp.predictions || [];
@@ -2750,6 +3012,35 @@ $('vnocClearLogBtn').onclick = async () => {
   const r = await rq('/api/noc/logs/clear', { method: 'POST' });
   if (r.ok) renderVnocOverview(await r.json());
 };
+
+// Interactive clicks inside the 2D Virtual NOC Office
+function handleVirtualOfficeStationClick(key) {
+  if (key === 'wall') {
+    moveVirtualNocActor('wall', '🖥 Memeriksa detail Wall Monitor: Menganalisa trafik bandwidth & sesi PPPoE untuk Anda…', 'Stasiun: Wall Monitor NOC');
+    askVirtualNoc('Analisa trafik bandwidth dan interface paling sibuk serta jumlah PPPoE saat ini');
+  } else if (key === 'desk') {
+    moveVirtualNocActor('desk', '💻 Menjalankan audit AI menyeluruh dari Meja Komando NOC…', 'Stasiun: Meja Komando AI');
+    if ($('vnocAiAnalyzeBtn')) $('vnocAiAnalyzeBtn').click();
+  } else if (key === 'rack') {
+    moveVirtualNocActor('rack', '🗄 Memeriksa kondisi perangkat keras Rak MikroTik, CPU, Suhu, dan ping seluruh OLT/POP…', 'Stasiun: Rak Server & OLT');
+    askVirtualNoc('Bagaimana kondisi kesehatan router, suhu, CPU, dan status ping seluruh POP saat ini?');
+  } else if (key === 'board') {
+    moveVirtualNocActor('board', '📊 Menyusun rekapitulasi Papan Prediksi AI, pelanggan sering putus, dan laporan shift…', 'Stasiun: Papan Prediksi AI');
+    askVirtualNoc('Siapa pelanggan yang paling sering putus hari ini dan bagaimana prediksi kesehatan jaringan?');
+  }
+}
+document.addEventListener('click', (e) => {
+  const stBtn = e.target.closest('[data-voffice-station],[data-voffice-go]');
+  if (stBtn) {
+    const key = stBtn.dataset.vofficeStation || stBtn.dataset.vofficeGo;
+    handleVirtualOfficeStationClick(key);
+  }
+});
+if ($('voAvatarBox')) {
+  $('voAvatarBox').onclick = () => {
+    cycleVirtualOfficePatrol();
+  };
+}
 
 async function tick() {
   if (!currentUser) return;
