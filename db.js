@@ -196,6 +196,58 @@ function setTelegramSettings(obj) {
   return getTelegramSettings();
 }
 
+function replaceChatIdInList(str, oldId, newId) {
+  const tokens = String(str || '').split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean);
+  if (!tokens.length) return { changed: false, value: String(str || '') };
+  let changed = false;
+  const out = [];
+  const seen = new Set();
+  for (const tok of tokens) {
+    let next = tok;
+    if (tok === oldId) {
+      next = newId;
+      changed = true;
+    } else if (tok.startsWith(oldId) && /^[:/_]\d+$/.test(tok.slice(oldId.length))) {
+      next = newId + tok.slice(oldId.length);
+      changed = true;
+    }
+    if (!seen.has(next)) {
+      seen.add(next);
+      out.push(next);
+    }
+  }
+  return changed ? { changed: true, value: out.join(', ').slice(0, 200) } : { changed: false, value: String(str || '') };
+}
+
+function migrateTelegramChatId(oldChatId, newChatId) {
+  const oldId = String(oldChatId ?? '').trim();
+  const newId = String(newChatId ?? '').trim();
+  if (!oldId || !newId || oldId === newId) {
+    return { changed: false, updatedDefault: false, updatedRouters: [] };
+  }
+  let updatedDefault = false;
+  const updatedRouters = [];
+  tx(() => {
+    const defRow = db.prepare("SELECT value FROM settings WHERE key = 'tgChatId'").get();
+    if (defRow) {
+      const next = replaceChatIdInList(defRow.value, oldId, newId);
+      if (next.changed) {
+        upSetting.run('tgChatId', next.value);
+        updatedDefault = true;
+      }
+    }
+    const upRChat = db.prepare('UPDATE routers SET tg_chat_id = ? WHERE id = ?');
+    for (const r of db.prepare('SELECT id, tg_chat_id FROM routers').all()) {
+      const next = replaceChatIdInList(r.tg_chat_id, oldId, newId);
+      if (next.changed) {
+        upRChat.run(next.value, r.id);
+        updatedRouters.push(r.id);
+      }
+    }
+  });
+  return { changed: updatedDefault || updatedRouters.length > 0, updatedDefault, updatedRouters };
+}
+
 // ---- routers CRUD ----
 const listRouters = () => db.prepare('SELECT * FROM routers ORDER BY id').all();
 const getRouter = (id) => db.prepare('SELECT * FROM routers WHERE id = ?').get(id);
@@ -574,7 +626,7 @@ process.on('SIGTERM', () => { flushAll(true); process.exit(0); });
 process.on('SIGINT', () => { flushAll(true); process.exit(0); });
 
 module.exports = {
-  getSettings, setSettings, getTelegramSettings, setTelegramSettings,
+  getSettings, setSettings, getTelegramSettings, setTelegramSettings, migrateTelegramChatId,
   getNocSettings, setNocSettings, addNocLog, listNocLogs, ackNocLog, ackAllNocLogs, clearNocLogs, addNocChat, listNocChats, clearNocChats,
   listRouters, getRouter, addRouter, updateRouter, deleteRouter,
   listPops, getPop, addPop, updatePop, deletePop, addPopEvent, listPopEvents,

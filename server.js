@@ -53,15 +53,59 @@ function clampTgHtml(text) {
   return text.slice(0, TG_MAX_LEN - 40).replace(/<[^>]*$/, '') + '\n<i>...(pesan dipotong)</i>';
 }
 
-function tgPostOne(botToken, chatId, text) {
+function parseTgTarget(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return null;
+  const mNum = s.match(/^(-?\d+)[:/_](\d+)$/);
+  if (mNum) return { chatId: mNum[1], threadId: +mNum[2], raw: s, formatted: `${mNum[1]}:${mNum[2]}` };
+  const mUser = s.match(/^(@[A-Za-z0-9_]+)[:/](\d+)$/);
+  if (mUser) return { chatId: mUser[1], threadId: +mUser[2], raw: s, formatted: `${mUser[1]}:${mUser[2]}` };
+  return { chatId: s, threadId: null, raw: s, formatted: s };
+}
+
+function formatTgError(err) {
+  const base = err?.message || String(err || 'Unknown error');
+  if (/upgraded to a supergroup/i.test(base)) {
+    return `${base} — Grup Telegram sudah berubah menjadi Supergroup dan Chat ID-nya berubah menjadi awalan -100...`;
+  }
+  if (/chat not found|group chat was deactivated/i.test(base)) {
+    return `${base} — Jika grup baru diubah menjadi Supergroup, Chat ID lama (-xxxx) sudah tidak berlaku dan berubah ke -100xxxx. Pastikan bot sudah ada di Supergroup, kirim /start di grup, lalu klik "Deteksi Grup / Chat ID".`;
+  }
+  if (/message thread not found|TOPIC_CLOSED/i.test(base)) {
+    return `${base} — Supergroup mengaktifkan Topik (Forum). Gunakan format -100xxxx:ID_TOPIK atau buka topik General.`;
+  }
+  if (/not enough rights|have no rights|bot was kicked|bot is not a member|CHAT_WRITE_FORBIDDEN/i.test(base)) {
+    return `${base} — Bot belum memiliki izin kirim pesan di Supergroup (tambahkan bot ke Supergroup & jadikan Admin / beri izin kirim pesan).`;
+  }
+  return base;
+}
+
+function migrateTelegramChatId(oldChatId, newChatId) {
+  const res = DB.migrateTelegramChatId(oldChatId, newChatId);
+  if (res.changed) {
+    for (const rid of res.updatedRouters) {
+      const c = collectors.get(rid);
+      const fresh = DB.getRouter(rid);
+      if (c && fresh) c.r = fresh;
+    }
+    console.log(`[telegram] Grup dimigrasi ke Supergroup: ${oldChatId} -> ${newChatId} (tersimpan otomatis di database)`);
+  }
+  return res;
+}
+
+function tgPostOne(botToken, chatId, text, threadId = null) {
   return new Promise((resolve, reject) => {
     const safeText = clampTgHtml(text);
-    const payload = Buffer.from(JSON.stringify({
+    const bodyObj = {
       chat_id: chatId,
       text: safeText,
       parse_mode: 'HTML',
       disable_web_page_preview: true,
-    }));
+    };
+    if (threadId != null && Number.isInteger(+threadId) && +threadId > 0) {
+      bodyObj.message_thread_id = +threadId;
+    }
+    const payload = Buffer.from(JSON.stringify(bodyObj));
     const req = https.request({
       host: 'api.telegram.org',
       port: 443,
@@ -78,7 +122,10 @@ function tgPostOne(botToken, chatId, text) {
           const j = JSON.parse(body);
           if (!j.ok) {
             const err = new Error(j.description || `HTTP ${res.statusCode}`);
+            err.tgDescription = j.description || '';
+            err.errorCode = j.error_code || res.statusCode;
             err.retryAfter = j.parameters?.retry_after || (res.statusCode === 429 ? 30 : 0);
+            err.migrateToChatId = j.parameters?.migrate_to_chat_id != null ? String(j.parameters.migrate_to_chat_id) : null;
             return reject(err);
           }
           resolve(j);
@@ -95,6 +142,40 @@ function tgPostOne(botToken, chatId, text) {
   });
 }
 
+function tgApiGetUpdatesPeek(botToken) {
+  return new Promise((resolve, reject) => {
+    const p = `/bot${botToken}/getUpdates?limit=100&allowed_updates=${encodeURIComponent(JSON.stringify(['message', 'my_chat_member', 'channel_post']))}`;
+    const req = https.request({
+      host: 'api.telegram.org',
+      port: 443,
+      path: p,
+      method: 'GET',
+      timeout: 8000,
+    }, (res) => {
+      const chunks = [];
+      res.on('data', (c) => chunks.push(c));
+      res.on('end', () => {
+        const body = Buffer.concat(chunks).toString();
+        try {
+          const j = JSON.parse(body);
+          if (!j.ok) {
+            const err = new Error(j.description || `HTTP ${res.statusCode}`);
+            err.errorCode = j.error_code || res.statusCode;
+            return reject(err);
+          }
+          resolve(j.result || []);
+        } catch {
+          if (res.statusCode >= 400) return reject(new Error(`HTTP ${res.statusCode}: ${body.slice(0, 160)}`));
+          resolve([]);
+        }
+      });
+    });
+    req.on('timeout', () => req.destroy(new Error('Telegram API timeout')));
+    req.on('error', reject);
+    req.end();
+  });
+}
+
 async function sendTelegramMessage(text, overrideCfg = null, routerId = null) {
   const tg = overrideCfg ? { ...DB.getTelegramSettings(), ...overrideCfg } : DB.getTelegramSettings();
   if (!overrideCfg && !tg.enabled) return { ok: false, skipped: true };
@@ -107,14 +188,29 @@ async function sendTelegramMessage(text, overrideCfg = null, routerId = null) {
   const targetChatStr = (overrideCfg && overrideCfg.chatId !== undefined && String(overrideCfg.chatId).trim())
     ? String(overrideCfg.chatId).trim()
     : (rChat || String(tg.chatId || '').trim());
-  const rawChats = targetChatStr.split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean);
-  if (!token || !rawChats.length) throw new Error('Bot Token dan Chat ID (Default atau Khusus Router) wajib diisi');
+  const targets = targetChatStr.split(/[,;\s]+/).map(parseTgTarget).filter(Boolean);
+  if (!token || !targets.length) throw new Error('Bot Token dan Chat ID (Default atau Khusus Router) wajib diisi');
   const results = [];
-  for (let i = 0; i < rawChats.length; i++) {
+  const finalTargets = [];
+  const migrated = [];
+  for (let i = 0; i < targets.length; i++) {
     if (i > 0) await sleep(1200); // safe pacing across multiple chat IDs
-    results.push(await tgPostOne(token, rawChats[i], text));
+    const t = targets[i];
+    try {
+      results.push(await tgPostOne(token, t.chatId, text, t.threadId));
+      finalTargets.push(t.formatted);
+    } catch (err) {
+      if (err.migrateToChatId) {
+        migrateTelegramChatId(t.chatId, err.migrateToChatId);
+        results.push(await tgPostOne(token, err.migrateToChatId, text, t.threadId));
+        migrated.push({ from: t.chatId, to: err.migrateToChatId });
+        finalTargets.push(t.threadId ? `${err.migrateToChatId}:${t.threadId}` : err.migrateToChatId);
+      } else {
+        throw err;
+      }
+    }
   }
-  return { ok: true, sent: results.length, targets: rawChats };
+  return { ok: true, sent: results.length, targets: finalTargets, migrated };
 }
 
 async function processTgQueue() {
@@ -572,7 +668,7 @@ if (!DB.listRouters().length) {
   }
 }
 DB.listRouters().forEach(startCollector);
-VNOC = createVirtualNoc({ DB, collectors, queueTelegram, sendTelegramMessage, pingViaRouter });
+VNOC = createVirtualNoc({ DB, collectors, queueTelegram, sendTelegramMessage, pingViaRouter, migrateTelegramChatId, parseTgTarget });
 VNOC.start();
 
 const publicRouter = (r) => {
@@ -749,10 +845,112 @@ http.createServer(async (req, res) => {
         + `🕒 Waktu: ${fmtTimeTg()}`;
       try {
         const r = await sendTelegramMessage(msg, cfg, rid);
-        return send(res, 200, { ok: true, sent: r.sent, targets: r.targets });
+        return send(res, 200, { ok: true, sent: r.sent, targets: r.targets, migrated: r.migrated || [] });
       } catch (e) {
-        return send(res, 400, { error: 'Gagal kirim ke Telegram: ' + e.message });
+        return send(res, 400, { error: 'Gagal kirim ke Telegram: ' + formatTgError(e) });
       }
+    }
+    if (u.pathname === '/api/telegram/detect' && req.method === 'POST') {
+      const b = await readBody(req);
+      const saved = DB.getTelegramSettings();
+      const rid = +b.routerId || +q.get('router') || [...collectors.keys()][0];
+      const rRow = rid ? DB.getRouter(rid) : null;
+      const token = (b.botToken && String(b.botToken).trim()) || rRow?.tg_bot_token || saved.botToken;
+      if (!token) return send(res, 400, { error: 'Bot Token wajib diisi terlebih dahulu.' });
+
+      const chatMap = new Map();
+      const upsertChat = (entry) => {
+        if (!entry || !entry.id) return;
+        const id = String(entry.id);
+        let cur = chatMap.get(id);
+        if (!cur) {
+          cur = {
+            id,
+            title: entry.title || id,
+            type: entry.type || 'group',
+            isForum: !!entry.isForum,
+            lastSeen: entry.lastSeen || 0,
+            migratedFrom: entry.migratedFrom || null,
+            threads: new Map(),
+          };
+          chatMap.set(id, cur);
+        } else {
+          if (entry.title && cur.title === cur.id) cur.title = entry.title;
+          else if (entry.title) cur.title = entry.title;
+          if (entry.type) cur.type = entry.type;
+          if (entry.isForum) cur.isForum = true;
+          if ((entry.lastSeen || 0) > cur.lastSeen) cur.lastSeen = entry.lastSeen;
+          if (entry.migratedFrom) cur.migratedFrom = entry.migratedFrom;
+        }
+        for (const th of (entry.threads || [])) {
+          if (th && th.id) {
+            const prevName = cur.threads.get(+th.id);
+            cur.threads.set(+th.id, th.name || prevName || `Topik #${th.id}`);
+          }
+        }
+      };
+
+      for (const cached of (VNOC?.getRecentTelegramChats?.(token) || [])) {
+        upsertChat(cached);
+      }
+
+      let warning = null;
+      const migrated = [];
+      try {
+        const updates = await tgApiGetUpdatesPeek(token);
+        for (const uItem of updates) {
+          const msg = uItem.message || uItem.channel_post;
+          const mcm = uItem.my_chat_member;
+          if (mcm?.chat) {
+            const ch = mcm.chat;
+            const title = ch.title || [ch.first_name, ch.last_name].filter(Boolean).join(' ') || ch.username || String(ch.id);
+            upsertChat({ id: String(ch.id), title, type: ch.type, isForum: !!ch.is_forum, lastSeen: (mcm.date || 0) * 1000 });
+          }
+          if (msg?.chat) {
+            const ch = msg.chat;
+            const title = ch.title || [ch.first_name, ch.last_name].filter(Boolean).join(' ') || ch.username || String(ch.id);
+            const threads = [];
+            if (msg.message_thread_id) {
+              const tName = msg.reply_to_message?.forum_topic_created?.name || msg.forum_topic_created?.name || `Topik #${msg.message_thread_id}`;
+              threads.push({ id: +msg.message_thread_id, name: tName });
+            }
+            upsertChat({ id: String(ch.id), title, type: ch.type, isForum: !!ch.is_forum, lastSeen: (msg.date || 0) * 1000, threads });
+            if (msg.migrate_to_chat_id) {
+              const oldId = String(ch.id);
+              const newId = String(msg.migrate_to_chat_id);
+              migrateTelegramChatId(oldId, newId);
+              migrated.push({ from: oldId, to: newId });
+              upsertChat({ id: newId, title: ch.title || newId, type: 'supergroup', isForum: !!ch.is_forum, lastSeen: (msg.date || 0) * 1000, migratedFrom: oldId });
+            }
+            if (msg.migrate_from_chat_id) {
+              const oldId = String(msg.migrate_from_chat_id);
+              const newId = String(ch.id);
+              migrateTelegramChatId(oldId, newId);
+              migrated.push({ from: oldId, to: newId });
+              upsertChat({ id: newId, title, type: ch.type || 'supergroup', isForum: !!ch.is_forum, lastSeen: (msg.date || 0) * 1000, migratedFrom: oldId });
+            }
+          }
+        }
+      } catch (e) {
+        if (e.errorCode === 401 || /unauthorized|not found/i.test(e.message)) {
+          return send(res, 400, { error: 'Bot Token tidak valid atau ditolak Telegram: ' + e.message });
+        }
+        warning = e.message;
+      }
+
+      const chats = [...chatMap.values()]
+        .map((c) => ({
+          id: c.id,
+          title: c.title,
+          type: c.type,
+          isForum: c.isForum,
+          lastSeen: c.lastSeen,
+          migratedFrom: c.migratedFrom,
+          threads: [...c.threads.entries()].map(([id, name]) => ({ id, name })),
+        }))
+        .sort((a, b) => (b.lastSeen || 0) - (a.lastSeen || 0));
+
+      return send(res, 200, { ok: true, chats, migrated, warning });
     }
 
     // user management (Admin only)

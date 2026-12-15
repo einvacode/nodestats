@@ -15,14 +15,75 @@ const fmtDur = (ms) => {
   return d ? `${d}h ${h}j ${m}m` : h ? `${h}j ${m}m` : m ? `${m}m ${s}d` : `${s}d`;
 };
 
-function createVirtualNoc({ DB, collectors, queueTelegram, sendTelegramMessage, pingViaRouter }) {
+function createVirtualNoc({ DB, collectors, queueTelegram, sendTelegramMessage, pingViaRouter, migrateTelegramChatId, parseTgTarget }) {
+  const parseTarget = typeof parseTgTarget === 'function' ? parseTgTarget : (raw) => {
+    const s = String(raw || '').trim();
+    if (!s) return null;
+    const mNum = s.match(/^(-?\d+)[:/_](\d+)$/);
+    if (mNum) return { chatId: mNum[1], threadId: +mNum[2], raw: s, formatted: `${mNum[1]}:${mNum[2]}` };
+    const mUser = s.match(/^(@[A-Za-z0-9_]+)[:/](\d+)$/);
+    if (mUser) return { chatId: mUser[1], threadId: +mUser[2], raw: s, formatted: `${mUser[1]}:${mUser[2]}` };
+    return { chatId: s, threadId: null, raw: s, formatted: s };
+  };
   // Per-router patrol memory to avoid duplicate alarm spam and track deltas
   const patrolState = new Map();
   let patrolTimer = null;
   let shiftTimer = null;
   let tgPollTimer = null;
   const tgOffsets = new Map(); // token -> lastUpdateId + 1
+  const recentTgChats = new Map(); // token -> Map(chatId -> chatInfo)
   let tgPollingBusy = false;
+
+  function rememberTgChat(token, chat, msg = null, migratedFrom = null) {
+    if (!token || !chat || chat.id == null) return;
+    let map = recentTgChats.get(token);
+    if (!map) recentTgChats.set(token, (map = new Map()));
+    const id = String(chat.id);
+    const title = chat.title || [chat.first_name, chat.last_name].filter(Boolean).join(' ') || chat.username || id;
+    let entry = map.get(id);
+    const seen = msg?.date ? msg.date * 1000 : Date.now();
+    if (!entry) {
+      entry = {
+        id,
+        title,
+        type: chat.type || 'group',
+        isForum: !!chat.is_forum,
+        lastSeen: seen,
+        migratedFrom: migratedFrom || null,
+        threads: new Map(),
+      };
+      map.set(id, entry);
+    } else {
+      if (title) entry.title = title;
+      if (chat.type) entry.type = chat.type;
+      if (chat.is_forum) entry.isForum = true;
+      if (seen > entry.lastSeen) entry.lastSeen = seen;
+      if (migratedFrom) entry.migratedFrom = migratedFrom;
+    }
+    if (msg?.message_thread_id) {
+      const tid = +msg.message_thread_id;
+      const tName = msg.reply_to_message?.forum_topic_created?.name || msg.forum_topic_created?.name || entry.threads.get(tid) || `Topik #${tid}`;
+      entry.threads.set(tid, tName);
+    }
+    if (map.size > 50) {
+      const oldestKey = map.keys().next().value;
+      map.delete(oldestKey);
+    }
+  }
+
+  function getRecentTelegramChats(token) {
+    const map = recentTgChats.get(String(token || '').trim());
+    if (!map) return [];
+    return [...map.values()].map((c) => ({
+      id: c.id,
+      title: c.title,
+      type: c.type,
+      isForum: c.isForum,
+      lastSeen: c.lastSeen,
+      migratedFrom: c.migratedFrom,
+      threads: [...c.threads.entries()].map(([id, name]) => ({ id, name })),
+    }));
+  }
 
   function getState(rid) {
     let st = patrolState.get(rid);
@@ -1224,7 +1285,7 @@ function createVirtualNoc({ DB, collectors, queueTelegram, sendTelegramMessage, 
   // ---- Two-Way Interactive Telegram Bot Polling ----
   function tgApiGetUpdates(token, offset) {
     return new Promise((resolve, reject) => {
-      const path = `/bot${token}/getUpdates?timeout=1&allowed_updates=${encodeURIComponent(JSON.stringify(['message']))}${offset ? `&offset=${offset}` : ''}`;
+      const path = `/bot${token}/getUpdates?timeout=1&allowed_updates=${encodeURIComponent(JSON.stringify(['message', 'my_chat_member', 'channel_post']))}${offset ? `&offset=${offset}` : ''}`;
       const req = https.request({ host: 'api.telegram.org', port: 443, path, method: 'GET', timeout: 8000 }, (res) => {
         const chunks = [];
         res.on('data', (c) => chunks.push(c));
@@ -1262,8 +1323,9 @@ function createVirtualNoc({ DB, collectors, queueTelegram, sendTelegramMessage, 
       if (!t) return;
       let entry = tokenMap.get(t);
       if (!entry) tokenMap.set(t, (entry = { allowedChats: new Set(), defaultRid: rid || ([...collectors.keys()][0] || 0) }));
-      for (const cid of String(chatStr || '').split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean)) {
-        entry.allowedChats.add(cid);
+      for (const rawCid of String(chatStr || '').split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean)) {
+        const parsed = parseTarget(rawCid);
+        if (parsed) entry.allowedChats.add(parsed.chatId);
       }
     };
 
@@ -1288,21 +1350,52 @@ function createVirtualNoc({ DB, collectors, queueTelegram, sendTelegramMessage, 
         }
         for (const u of updates) {
           tgOffsets.set(token, u.update_id + 1);
+          if (u.my_chat_member?.chat) rememberTgChat(token, u.my_chat_member.chat);
+          if (u.channel_post?.chat) rememberTgChat(token, u.channel_post.chat, u.channel_post);
           const msg = u.message;
-          if (!msg || !msg.text || !msg.chat) continue;
+          if (!msg || !msg.chat) continue;
+          rememberTgChat(token, msg.chat, msg);
+
+          // Handle Telegram group -> supergroup migration events before checking msg.text
+          if (msg.migrate_to_chat_id) {
+            const oldId = String(msg.chat.id);
+            const newId = String(msg.migrate_to_chat_id);
+            migrateTelegramChatId?.(oldId, newId);
+            if (info.allowedChats.has(oldId)) info.allowedChats.add(newId);
+            rememberTgChat(token, { id: newId, title: msg.chat.title, type: 'supergroup' }, null, oldId);
+          }
+          if (msg.migrate_from_chat_id) {
+            const oldId = String(msg.migrate_from_chat_id);
+            const newId = String(msg.chat.id);
+            migrateTelegramChatId?.(oldId, newId);
+            if (info.allowedChats.has(oldId)) info.allowedChats.add(newId);
+            rememberTgChat(token, msg.chat, msg, oldId);
+          }
+
+          if (!msg.text) continue;
           // Ignore old messages (> 2 minutes old) when first starting up
           if (msg.date && (Date.now() / 1000 - msg.date) > 120) continue;
 
           const chatIdStr = String(msg.chat.id);
+          const threadId = msg.message_thread_id || null;
+          const replyTarget = threadId ? `${chatIdStr}:${threadId}` : chatIdStr;
           // Security check: only respond to configured Chat IDs
           if (info.allowedChats.size > 0 && !info.allowedChats.has(chatIdStr)) continue;
 
           const rawText = String(msg.text).trim();
-          // Determine router assigned to this chat ID if any
+          // Determine router assigned to this chat ID (preferring exact chat+topic match)
           let targetRid = info.defaultRid;
+          let matchedByThread = false;
           for (const r of DB.listRouters()) {
-            const rChats = String(r.tg_chat_id || '').split(/[,;\s]+/).map((x) => x.trim());
-            if (rChats.includes(chatIdStr)) { targetRid = r.id; break; }
+            const rParsed = String(r.tg_chat_id || '').split(/[,;\s]+/).map(parseTarget).filter(Boolean);
+            if (threadId && rParsed.some((p) => p.chatId === chatIdStr && p.threadId === threadId)) {
+              targetRid = r.id;
+              matchedByThread = true;
+              break;
+            }
+            if (!matchedByThread && rParsed.some((p) => p.chatId === chatIdStr)) {
+              targetRid = r.id;
+            }
           }
 
           let query = rawText;
@@ -1317,7 +1410,7 @@ function createVirtualNoc({ DB, collectors, queueTelegram, sendTelegramMessage, 
               + `• <code>/cek [username]</code> — Diagnosa lengkap pelanggan PPPoE\n`
               + `• <code>/laporan</code> — Buat laporan shift NOC sekarang\n\n`
               + `💬 <i>Anda juga bisa langsung mengetik pertanyaan bebas dalam Bahasa Indonesia!</i>`;
-            await sendTelegramMessage(helpMsg, { botToken: token, chatId: chatIdStr }, targetRid).catch(() => {});
+            await sendTelegramMessage(helpMsg, { botToken: token, chatId: replyTarget }, targetRid).catch(() => {});
             continue;
           }
 
@@ -1328,7 +1421,7 @@ function createVirtualNoc({ DB, collectors, queueTelegram, sendTelegramMessage, 
           const senderName = [msg.from?.first_name, msg.from?.last_name].filter(Boolean).join(' ') || msg.from?.username || 'Telegram User';
           const res = await chat({ routerId: targetRid, message: query, sender: `${senderName} (TG)`, source: 'telegram', saveHistory: true });
           const htmlReply = mdToTelegramHtml(res.reply);
-          await sendTelegramMessage(htmlReply, { botToken: token, chatId: chatIdStr }, targetRid).catch((e) => console.error('[vnoc-tg]', e.message));
+          await sendTelegramMessage(htmlReply, { botToken: token, chatId: replyTarget }, targetRid).catch((e) => console.error('[vnoc-tg]', e.message));
         }
       }
     } finally {
@@ -1423,6 +1516,7 @@ function createVirtualNoc({ DB, collectors, queueTelegram, sendTelegramMessage, 
     checkDnsLatencyForCollector,
     chat,
     getOverview,
+    getRecentTelegramChats,
   };
 }
 

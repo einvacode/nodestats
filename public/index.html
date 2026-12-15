@@ -1033,9 +1033,9 @@ try {
           <span class="block text-[11px] text-slate-500">Digunakan sebagai cadangan jika router tidak memiliki Bot Token sendiri.</span>
         </label>
         <label class="space-y-1">
-          <span class="text-xs text-slate-400">Chat ID / Group ID Default (Opsional jika diisi per router)</span>
-          <input id="tgChatId" placeholder="mis. -1001234567890 atau 123456789" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 font-mono text-xs sm:text-sm focus:outline-none focus:border-sky-500">
-          <span class="block text-[11px] text-slate-500">Digunakan sebagai cadangan jika router tidak memiliki Chat ID sendiri.</span>
+          <span class="text-xs text-slate-400">Chat ID / Supergroup ID Default (Opsional jika diisi per router)</span>
+          <input id="tgChatId" placeholder="mis. -1001234567890 atau -1001234567890:12 (Topik)" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 font-mono text-xs sm:text-sm focus:outline-none focus:border-sky-500">
+          <span class="block text-[11px] text-slate-500">Mendukung Supergroup (<code>-100...</code>), Forum Topik (<code>-100...:ID_TOPIK</code>), &amp; migrasi otomatis dari grup biasa ke Supergroup.</span>
         </label>
       </div>
 
@@ -1100,8 +1100,10 @@ try {
       <div class="flex items-center gap-2.5 flex-wrap pt-1">
         <button type="submit" id="tgSaveBtn" class="px-5 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-sm font-medium">Simpan Pengaturan Telegram</button>
         <button type="button" id="tgTestBtn" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sm">Tes Kirim Pesan</button>
+        <button type="button" id="tgDetectBtn" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-sky-500/40 text-sky-300 text-sm">🔍 Deteksi Grup / Chat ID</button>
         <span id="tgMsg" class="text-sm"></span>
       </div>
+      <div id="tgDetectBox" class="hidden rounded-xl bg-slate-950/80 border border-sky-500/30 p-3.5 space-y-2.5 text-xs"></div>
     </form>
   </section>
 
@@ -2214,6 +2216,20 @@ async function testTelegramTarget(targetRid, customTokenVal, customChatVal) {
     if (!r.ok || d.error) {
       $('tgMsg').textContent = d.error || 'Gagal mengirim pesan tes';
       $('tgMsg').className = 'text-sm text-rose-400';
+    } else if (Array.isArray(d.migrated) && d.migrated.length) {
+      const migStr = d.migrated.map((m) => `${m.from} → ${m.to}`).join(', ');
+      for (const m of d.migrated) {
+        if ($('tgChatId').value.includes(m.from)) {
+          $('tgChatId').value = $('tgChatId').value.replaceAll(m.from, m.to);
+        }
+        $('tgForm').querySelectorAll('input[data-tg-router-chat]').forEach((inp) => {
+          if (inp.value.includes(m.from)) inp.value = inp.value.replaceAll(m.from, m.to);
+        });
+      }
+      await loadTelegramSettings();
+      await loadRouters();
+      $('tgMsg').textContent = `✓ Grup terdeteksi upgrade ke Supergroup! Chat ID otomatis diperbarui (${migStr}) & pesan tes terkirim!`;
+      $('tgMsg').className = 'text-sm text-emerald-400';
     } else {
       const toInfo = Array.isArray(d.targets) && d.targets.length ? ` (ke ${d.targets.join(', ')})` : '';
       $('tgMsg').textContent = `✓ Pesan tes berhasil dikirim ke Telegram${toInfo}!`;
@@ -2231,6 +2247,91 @@ $('tgTestBtn').onclick = () => {
   const tokToTest = (curTokInp && curTokInp.value.trim()) || $('tgBotToken').value.trim();
   const chatToTest = (curChatInp && curChatInp.value.trim()) || $('tgChatId').value.trim();
   testTelegramTarget(rid, tokToTest, chatToTest);
+};
+$('tgDetectBtn').onclick = async () => {
+  const box = $('tgDetectBox');
+  const btn = $('tgDetectBtn');
+  const curTokInp = $('tgForm').querySelector(`input[data-tg-router-token="${rid}"]`);
+  const tok = $('tgBotToken').value.trim() || (curTokInp && curTokInp.value.trim()) || '';
+  btn.disabled = true;
+  $('tgMsg').textContent = 'Mendeteksi grup & Supergroup Telegram…';
+  $('tgMsg').className = 'text-sm text-slate-400';
+  try {
+    const r = await rq('/api/telegram/detect', {
+      method: 'POST',
+      body: JSON.stringify({ botToken: tok, routerId: rid }),
+    });
+    const d = await r.json();
+    if (!r.ok || d.error) {
+      box.classList.remove('hidden');
+      box.innerHTML = `<div class="text-rose-400 font-medium">${esc(d.error || 'Gagal mendeteksi grup Telegram')}</div>`;
+      $('tgMsg').textContent = '';
+      btn.disabled = false;
+      return;
+    }
+    if (Array.isArray(d.migrated) && d.migrated.length) {
+      await loadTelegramSettings();
+      await loadRouters();
+    }
+    const chats = Array.isArray(d.chats) ? d.chats : [];
+    const typeLabels = {
+      supergroup: ['Supergroup', 'bg-sky-500/20 text-sky-300'],
+      group: ['Group', 'bg-slate-700 text-slate-200'],
+      channel: ['Channel', 'bg-purple-500/20 text-purple-300'],
+      private: ['Private', 'bg-emerald-500/20 text-emerald-300'],
+    };
+    box.classList.remove('hidden');
+    if (!chats.length) {
+      box.innerHTML = `<div class="text-amber-300 font-medium">Belum ada grup / chat yang terdeteksi dari bot ini.</div>
+        <div class="text-slate-400 leading-relaxed">Pastikan bot sudah ditambahkan ke Supergroup (disarankan jadikan <b>Admin</b>), lalu kirim pesan atau <code>/start</code> di Supergroup (atau di Topik tujuan), kemudian klik <b>Deteksi Grup / Chat ID</b> lagi.</div>`
+        + (d.warning ? `<div class="text-[11px] text-amber-400/90">Catatan API: ${esc(d.warning)}</div>` : '');
+    } else {
+      const migBanner = (Array.isArray(d.migrated) && d.migrated.length)
+        ? `<div class="p-2 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300">✓ Migrasi Supergroup terdeteksi &amp; Chat ID otomatis diperbarui: ${esc(d.migrated.map((m) => `${m.from} → ${m.to}`).join(', '))}</div>`
+        : '';
+      const warnBanner = d.warning
+        ? `<div class="text-[11px] text-amber-400">Catatan API: ${esc(d.warning)}</div>`
+        : '';
+      const itemsHtml = chats.map((c) => {
+        const [tLabel, tCls] = c.isForum
+          ? ['Supergroup Forum', 'bg-indigo-500/20 text-indigo-300']
+          : (typeLabels[c.type] || [c.type || 'Chat', 'bg-slate-700 text-slate-300']);
+        const migNote = c.migratedFrom ? `<span class="text-[11px] text-emerald-400">(upgrade dari ${esc(c.migratedFrom)})</span>` : '';
+        const topicChips = (Array.isArray(c.threads) && c.threads.length)
+          ? `<div class="flex items-center gap-1.5 flex-wrap pt-1"><span class="text-[11px] text-slate-400">Topik:</span>${c.threads.map((th) => `<button type="button" data-use-chat="${esc(`${c.id}:${th.id}`)}" class="px-2 py-0.5 rounded bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-500/40 text-indigo-200 font-mono text-[11px]">${esc(th.name)} (${esc(`${c.id}:${th.id}`)})</button>`).join('')}</div>`
+          : '';
+        return `<div class="p-2.5 rounded-lg bg-slate-900 border border-slate-800 space-y-1">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold ${tCls}">${esc(tLabel)}</span>
+              <span class="font-medium text-slate-200">${esc(c.title || c.id)}</span>
+              <code class="px-1.5 py-0.5 rounded bg-slate-800 text-sky-300 font-mono text-[11px]">${esc(c.id)}</code>
+              ${migNote}
+            </div>
+            <button type="button" data-use-chat="${esc(c.id)}" class="px-2.5 py-1 rounded bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-medium shrink-0">Pakai Default</button>
+          </div>
+          ${topicChips}
+        </div>`;
+      }).join('');
+      box.innerHTML = `<div class="flex items-center justify-between gap-2"><span class="font-semibold text-sky-300">Grup / Chat Terdeteksi (${chats.length})</span><span class="text-[11px] text-slate-400">Klik "Pakai Default" atau Topik untuk mengisi Chat ID lalu simpan.</span></div>${migBanner}${warnBanner}${itemsHtml}`;
+    }
+    $('tgMsg').textContent = chats.length ? `✓ ${chats.length} grup/chat ditemukan` : '';
+    $('tgMsg').className = 'text-sm text-emerald-400';
+  } catch (err) {
+    box.classList.remove('hidden');
+    box.innerHTML = `<div class="text-rose-400">Gagal mendeteksi: ${esc(err.message)}</div>`;
+    $('tgMsg').textContent = '';
+  }
+  btn.disabled = false;
+};
+$('tgDetectBox').onclick = (e) => {
+  const b = e.target.closest('button[data-use-chat]');
+  if (!b) return;
+  const val = b.dataset.useChat;
+  $('tgChatId').value = val;
+  $('tgChatId').focus();
+  $('tgMsg').textContent = `✓ Chat ID ${val} diisi ke Default. Klik "Simpan Pengaturan Telegram" untuk menyimpan.`;
+  $('tgMsg').className = 'text-sm text-sky-400';
 };
 $('tgRouterChatsList').onclick = (e) => {
   const b = e.target.closest('button[data-tg-test-router]');
